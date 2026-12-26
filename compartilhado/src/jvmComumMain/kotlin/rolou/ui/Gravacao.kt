@@ -167,7 +167,7 @@ fun TelaGravando(rolou: Rolou, nav: Navegacao) {
             Box(Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) {
                 Recado(
                     when (a) { Aviso.BateriaBaixa, Aviso.BateriaNoFim -> Res.drawable.battery_alert; Aviso.PoucoEspaco -> Res.drawable.sd_card_alert; else -> Res.drawable.mic },
-                    titulo(a), texto(a), erro = a == Aviso.BateriaNoFim || a == Aviso.MicrofoneCaiu,
+                    titulo(a), texto(a), erro = a == Aviso.BateriaNoFim || a == Aviso.MicrofoneMudo || a == Aviso.MicrofoneCaiu,
                 )
             }
         }

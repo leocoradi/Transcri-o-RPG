@@ -17,14 +17,14 @@ class SemMicrofone(motivo: String) : IOException(motivo)
 interface Microfone : Closeable {
     fun le(destino: ShortArray): Int
 
-    /** Outro app (uma ligação, por exemplo) está com o microfone e só chega silêncio. */
+    /** O sistema cala o microfone (ligação, outro app, bloqueio nos atalhos do Android) e só chega silêncio. */
     val tomado: Boolean get() = false
 }
 
 /** Carga de 0 a 100, ou null quando o aparelho não tem bateria ou está na tomada. */
 fun interface Bateria { fun carga(): Int? }
 
-enum class Aviso { BateriaBaixa, BateriaNoFim, PoucoEspaco, MicrofoneTomado, MicrofoneCaiu }
+enum class Aviso { BateriaBaixa, BateriaNoFim, PoucoEspaco, MicrofoneTomado, MicrofoneMudo, MicrofoneCaiu }
 enum class Parada { Pedida, DiscoCheio, SemMicrofone }
 
 data class Gravando(
@@ -40,6 +40,9 @@ data class Gravando(
 private const val RESERVA = 50L * 1024 * 1024
 private const val MEIA_HORA = 1800 * BYTES_POR_SEGUNDO
 private const val TENTATIVAS_NO_COMECO = 3
+/** Microfone ligado sempre traz algum ruído: pico de até 4 em 32.768 por 10 s é microfone desligado, e não mesa quieta. */
+private const val RESTO = 4
+private const val MUDO = 10 * TAXA
 
 fun horasQueCabem(livre: Long) = (livre - RESERVA).coerceAtLeast(0) / (3600.0 * BYTES_POR_SEGUNDO)
 
@@ -88,6 +91,8 @@ class Gravador(
                 abre().use { mic ->
                     val som = ShortArray(TAXA / 10)
                     var olhar = 0
+                    var mudo = 0
+                    var calado: Aviso? = null
                     while (!parar) {
                         val n = mic.le(som)
                         falhas = 0
@@ -100,10 +105,13 @@ class Gravador(
                         amostras += n
                         var pico = 0
                         for (i in 0 until n) pico = maxOf(pico, abs(som[i].toInt()))
-                        if (olhar++ % 50 == 0 || mic.tomado != (Aviso.MicrofoneTomado in _estado.value.avisos)) {
+                        mudo = if (pico <= RESTO) minOf(mudo + n, MUDO) else 0
+                        val antes = calado
+                        calado = if (mic.tomado) Aviso.MicrofoneTomado else if (mudo == MUDO) Aviso.MicrofoneMudo else null
+                        if (olhar++ % 50 == 0 || calado != antes) {
                             val sobra = livre()
                             if (sobra < RESERVA) return Parada.DiscoCheio
-                            _estado.update { it.copy(avisos = avisos(sobra, mic.tomado)) }
+                            _estado.update { it.copy(avisos = avisos(sobra, calado)) }
                         }
                         _estado.update { it.copy(segundos = amostras.toDouble() / TAXA, nivel = pico / 32768f, blocos = blocos.prontos) }
                     }
@@ -111,17 +119,17 @@ class Gravador(
             } catch (e: SemMicrofone) {
                 if (amostras == 0L && ++falhas == TENTATIVAS_NO_COMECO) return Parada.SemMicrofone
                 blocos.fechaBloco()
-                _estado.update { it.copy(nivel = 0f, blocos = blocos.prontos, avisos = it.avisos - Aviso.MicrofoneTomado + Aviso.MicrofoneCaiu) }
+                _estado.update { it.copy(nivel = 0f, blocos = blocos.prontos, avisos = it.avisos - Aviso.MicrofoneTomado - Aviso.MicrofoneMudo + Aviso.MicrofoneCaiu) }
                 Thread.sleep(espera)
             }
         }
         return Parada.Pedida
     }
 
-    private fun avisos(sobra: Long, tomado: Boolean) = buildSet {
+    private fun avisos(sobra: Long, calado: Aviso?) = buildSet {
         val carga = bateria.carga()
         if (carga != null && carga <= 5) add(Aviso.BateriaNoFim) else if (carga != null && carga <= 15) add(Aviso.BateriaBaixa)
         if (sobra - RESERVA < MEIA_HORA) add(Aviso.PoucoEspaco)
-        if (tomado) add(Aviso.MicrofoneTomado)
+        if (calado != null) add(calado)
     }
 }

@@ -421,7 +421,8 @@ fun titulo(a: Aviso) = when (a) {
     Aviso.BateriaBaixa -> "Bateria baixa"
     Aviso.BateriaNoFim -> "Bateria no fim"
     Aviso.PoucoEspaco -> "Pouco espaço"
-    Aviso.MicrofoneTomado -> "Outro app está com o microfone"
+    Aviso.MicrofoneTomado -> "Microfone bloqueado ou em uso"
+    Aviso.MicrofoneMudo -> "O microfone só entrega silêncio"
     Aviso.MicrofoneCaiu -> "O microfone parou de responder"
 }
 
@@ -429,6 +430,7 @@ fun texto(a: Aviso) = when (a) {
     Aviso.BateriaBaixa -> "Ligue o carregador para não perder o fim da sessão."
     Aviso.BateriaNoFim -> "O aparelho pode desligar a qualquer momento. O que foi gravado até aqui está salvo."
     Aviso.PoucoEspaco -> "Cabe menos de meia hora de gravação. Libere espaço para continuar depois disso."
-    Aviso.MicrofoneTomado -> "Este trecho fica em silêncio. O som volta sozinho quando a ligação ou o outro app terminar."
+    Aviso.MicrofoneTomado -> "Este trecho fica em silêncio. Depois de uma ligação ou de outro app, o som volta sozinho. Se você bloqueou o microfone nos atalhos do Android, libere por lá."
+    Aviso.MicrofoneMudo -> "Veja se ele está desligado no teclado, no próprio microfone ou nos ajustes do sistema. O aviso some quando o som chegar."
     Aviso.MicrofoneCaiu -> "O app está tentando de novo. O que já foi gravado está salvo."
 }

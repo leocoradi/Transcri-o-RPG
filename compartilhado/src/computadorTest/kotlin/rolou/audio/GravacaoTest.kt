@@ -17,13 +17,13 @@ class GravacaoTest {
     private fun rampa(de: Int, n: Int) = ShortArray(n) { ((de + it) % 30_000).toShort() }
 
     /** Entrega som em pedaços de 100 ms, sem esperar o relógio, até acabar; depois faz o que o teste mandar. */
-    private class Falso(val total: Int, val noFim: () -> Int = { Thread.sleep(1); 0 }, val tomadoEm: IntRange = IntRange.EMPTY) : Microfone {
+    private class Falso(@Volatile var total: Int, val noFim: () -> Int = { Thread.sleep(1); 0 }, val tomadoEm: IntRange = IntRange.EMPTY, val mudoEm: IntRange = IntRange.EMPTY) : Microfone {
         var pos = 0
         override val tomado get() = pos in tomadoEm
         override fun le(destino: ShortArray): Int {
             val n = minOf(destino.size, total - pos)
             if (n <= 0) return noFim()
-            for (i in 0 until n) destino[i] = ((pos + i) % 30_000).toShort()
+            for (i in 0 until n) destino[i] = if (pos + i in mudoEm) (if (i % 900 == 0) 2 else 0) else ((pos + i) % 30_000).toShort()
             pos += n
             return n
         }
@@ -115,6 +115,18 @@ class GravacaoTest {
         g.comeca()
         val e = g.espera { Aviso.MicrofoneTomado in it.avisos }
         assertEquals(setOf(Aviso.MicrofoneTomado, Aviso.BateriaNoFim, Aviso.PoucoEspaco), e.avisos)
+        g.encerra()
+    }
+
+    @Test fun `avisa quando o microfone esta mudo, e para de avisar quando o som volta`() {
+        val mic = Falso(TAXA * 14, mudoEm = TAXA * 5 until TAXA * 20)
+        val g = Gravador(pasta, { mic }, { null }, { Long.MAX_VALUE / 4 })
+        g.comeca()
+        assertEquals(emptySet(), g.espera { it.segundos == 14.0 }.avisos, "nove segundos ainda podem ser a mesa quieta")
+        mic.total = TAXA * 15
+        assertEquals(setOf(Aviso.MicrofoneMudo), g.espera { it.segundos == 15.0 }.avisos)
+        mic.total = TAXA * 21
+        assertEquals(emptySet(), g.espera { it.segundos == 21.0 }.avisos)
         g.encerra()
     }
 
