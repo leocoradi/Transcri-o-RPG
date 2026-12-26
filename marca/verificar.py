@@ -1,4 +1,4 @@
-"""Confere os tokens da marca: contraste WCAG AA, daltonismo nas cores de pessoa e igualdade entre Cores.kt e o manual.
+"""Confere os tokens da marca: contraste WCAG AA, daltonismo nas cores de pessoa e igualdade entre Cores.kt e rolou.css.
 Uso: python3 marca/verificar.py"""
 import math, pathlib, re
 
@@ -60,9 +60,9 @@ for nome, tema in (("claro", claro), ("escuro", escuro)):
         falhas.append(f"{nome}: pessoas {i} e {j} a {d:.1f} em {visao}")
     print(f"{nome}: {len(PARES)} pares, o mais justo é {pior[2]} sobre {pior[3]} com {pior[1]:.2f}:1; pessoas mais próximas: {i} e {j}, distância {d:.1f} ({visao})")
 
-manual = {k: (a.upper(), b.upper()) for k, a, b in re.findall(r"--(\w+):\s*light-dark\((#\w{6}),\s*(#\w{6})\)", (AQUI / "index.html").read_text(encoding="utf-8"))}
-falhas += [f"manual sem o token {k}" for k in claro if k not in manual]
-falhas += [f"manual: {k} = {v}, Cores.kt = {(claro[k], escuro[k])}" for k, v in manual.items() if v != (claro.get(k), escuro.get(k))]
+css = {k: (a.upper(), b.upper()) for k, a, b in re.findall(r"--(\w+):\s*light-dark\((#\w{6}),\s*(#\w{6})\)", (AQUI / "rolou.css").read_text(encoding="utf-8"))}
+falhas += [f"rolou.css sem o token {k}" for k in claro if k not in css]
+falhas += [f"rolou.css: {k} = {v}, Cores.kt = {(claro[k], escuro[k])}" for k, v in css.items() if v != (claro.get(k), escuro.get(k))]
 
 assert not falhas, "\n".join(falhas)
 print("tudo certo")
