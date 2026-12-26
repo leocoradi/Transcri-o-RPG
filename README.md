@@ -1,107 +1,141 @@
-# Rolou
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="marca/logo/rolou-negativo.svg">
+    <img alt="Rolou" src="marca/logo/rolou-principal.svg" width="280">
+  </picture>
+</h1>
 
-Grava, transcreve e resume sessões de RPG de mesa em português, no Android e no computador (Windows, macOS e Linux). A transcrição e a separação de vozes rodam no aparelho. O áudio pode ser gravado no app ou vir de um arquivo, pelo botão *Importar áudio*, no alto da lista de sessões. Texto ou áudio só sai dele se você ligar um provedor em Ajustes. O app também não manda dados de uso: o envio que o ONNX Runtime traz ligado de fábrica é desligado antes de a biblioteca carregar.
+<p align="center">
+  Grava, transcreve e resume sessões de RPG de mesa em português.<br>
+  Para mesas presenciais, com um celular no centro. Android, Windows, macOS e Linux.
+</p>
 
-## Instalar no celular
+<p align="center">
+  <a href="https://github.com/leocoradi/Transcri-o-RPG/releases"><b>Baixar</b></a> ·
+  <a href="docs/instalar.md">Instalar</a> ·
+  <a href="docs/guia.md">Guia de uso</a> ·
+  <a href="docs/llm.md">Usar uma LLM</a> ·
+  <a href="docs/privacidade.md">Privacidade</a> ·
+  <a href="docs/desenvolver.md">Montar o app</a>
+</p>
 
-Precisa de Android 8 ou mais novo. O app não está em loja nenhuma.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/capa-escuro.webp">
+    <img alt="O Rolou em um celular, gravando há 42 minutos, e em um computador, com a transcrição de uma sessão de 3 h 42 min aberta na fala que está tocando." src="docs/imagens/capa.webp">
+  </picture>
+</p>
 
-1. No celular, abra as [versões publicadas](https://github.com/leocoradi/Transcri-o-RPG/releases) e baixe o arquivo `.apk` da mais recente.
-2. Abra o arquivo. Na primeira vez, o Android pede para liberar a instalação pelo navegador: toque em *Configurações*, ligue *Permitir desta fonte* e volte.
-3. Toque em *Instalar*. Em Samsung, desligue antes o *Bloqueador automático*, em *Configurações > Segurança e privacidade*, e ligue de novo depois.
+A transcrição e a separação das vozes rodam no próprio aparelho, sem conta e sem chave de API. Texto ou áudio só sai dele se você ligar um provedor em *Ajustes*.
 
-Na primeira transcrição o app baixa os modelos de fala: 1,1 GB no modo Preciso ou 0,7 GB no Rápido.
+## Como funciona
 
-Versão nova instala por cima e mantém as sessões. Desinstalar o app apaga todas elas. A cópia automática do Android fica desligada, para o áudio não sair do aparelho: trocar de celular não leva as sessões.
+<table>
+  <tr>
+    <th width="33%">Gravar</th>
+    <th width="33%">Ler e ouvir</th>
+    <th width="33%">Resumir</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/gravando-escuro.webp">
+        <img alt="Tela Gravando, com o relógio em 0:42:18, a onda do som, o aviso de que o último bloco foi salvo e o botão Marcar momento." src="docs/imagens/gravando.webp" width="230">
+      </picture>
+    </td>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/transcricao-escuro.webp">
+        <img alt="Transcrição com o nome de quem falou, a hora de cada fala, um momento marcado e um trecho inaudível." src="docs/imagens/transcricao.webp" width="230">
+      </picture>
+    </td>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/resumo-basico-escuro.webp">
+        <img alt="Resumo básico com os nomes do glossário, quantas vezes cada um foi dito e o tempo de fala de cada pessoa." src="docs/imagens/resumo-basico.webp" width="230">
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">Avise a mesa, deixe o celular no centro e apague a tela.</td>
+    <td align="center">Cada fala traz a hora e quem falou. Toque nela para ouvir.</td>
+    <td align="center">O resumo básico sai no aparelho. O narrativo usa uma LLM.</td>
+  </tr>
+</table>
 
-## Montar o app do celular
+## O que o app faz
 
-Precisa do JDK 21 e do Android SDK 37.2.
+- **Grava sem limite de tempo.** Avisa quando a bateria ou o espaço estão acabando e quando uma ligação toma o microfone. Se o celular desligar no meio, perde no máximo o último minuto.
+- **Importa áudio** gravado em outro aparelho, pelo botão *Importar áudio*.
+- **Transcreve com a hora de cada fala.** O trecho que o modelo não entendeu aparece como [inaudível].
+- **Separa as vozes** e mantém a mesma numeração do início ao fim. Você ouve uma amostra de cada pessoa, dá nome, junta quem apareceu duas vezes e corrige quem falou.
+- **Usa um glossário por campanha,** com personagens, lugares e magias, para acertar nomes inventados.
+- **Busca no texto** e filtra os momentos que você marcou durante o jogo.
+- **Resume.** O resumo básico traz momentos marcados, nomes citados, tempo de fala e linha do tempo. O narrativo conta a história, com NPCs, lugares, decisões e pontas soltas.
+- **Copia e exporta** em Markdown, TXT e PDF.
 
-```sh
-./gradlew :android:assembleRelease
+## Baixar
+
+Os arquivos ficam nas [versões publicadas](https://github.com/leocoradi/Transcri-o-RPG/releases). O app não está em loja nenhuma.
+
+| Sistema | Arquivo | Precisa de |
+| :--- | :--- | :--- |
+| Celular Android | `.apk`, 68 MB | Android 8 ou mais novo |
+| Windows | `windows.zip`, 175 MB | Windows 10 ou 11 de 64 bits |
+| Ubuntu | `linux.deb`, 157 MB | Ubuntu 24.04 ou mais novo |
+| macOS e outros Linux | [montar do código](docs/desenvolver.md#montar-o-app-do-computador) | JDK 21 |
+
+Na primeira transcrição o app baixa os modelos de fala: 1,1 GB no modo Preciso ou 0,7 GB no Rápido. O [passo a passo](docs/instalar.md) explica os avisos que o Android e o Windows mostram ao instalar.
+
+## O que sai do aparelho
+
+```mermaid
+flowchart LR
+    subgraph aparelho["No seu celular ou computador"]
+        audio["Áudio"] --> texto["Transcrição<br>com as vozes"] --> basico["Resumo básico"]
+    end
+    texto -. "só se você ligar" .-> llm["Provedor de LLM<br>que você escolher"]
+    classDef fica fill:#223F86,stroke:#9DB7F5,color:#fff
+    classDef sai fill:#FFBE3D,stroke:#B36A00,color:#10182B
+    class audio,texto,basico fica
+    class llm sai
+    style aparelho fill:transparent,stroke:#7C8AA5
 ```
 
-O arquivo sai sem assinatura. Crie a sua chave uma vez e guarde fora do projeto:
+Sem provedor ligado, a internet serve só para baixar os modelos de fala. As chaves de API ficam cifradas, e o app não manda dados de uso. A página de [privacidade](docs/privacidade.md) lista cada servidor, o que vai para ele e quando.
 
-```sh
-keytool -genkeypair -keystore ~/rolou.jks -alias rolou -keyalg RSA -keysize 4096 -validity 10000
-```
+## Acerto da transcrição
 
-Assine e instale:
+| Medida | Preciso | Rápido |
+| :--- | :--- | :--- |
+| Fatos com o sentido inteiro, em 20 minutos de conversa real | 139 de 160 (87%) | 134 de 160 (84%) |
+| Nomes inventados certos, com o glossário | 105 de 122 (86%) | 82 de 122 (67%) |
+| Velocidade em um computador de 4 núcleos | 3,1 vezes o tempo do áudio | 13,9 a 18,7 vezes |
+| Memória no pico, no app do computador | 2,5 GB | 1,9 GB |
 
-```sh
-$ANDROID_HOME/build-tools/37.0.0/apksigner sign --ks ~/rolou.jks --out rolou.apk android/build/outputs/apk/release/android-release-unsigned.apk
-adb install -r rolou.apk
-```
+Em uma mesa simulada com seis vozes, eco e falas sobrepostas, o modo Preciso manteve inteiras 61 de 112 falas (54%). Com música de fundo, 26 (23%). O [teste técnico](docs/fase-3-teste-tecnico.md) mostra as gravações, o método e os limites.
 
-O Android só atualiza o app quando a assinatura é a mesma. Com outra chave é preciso desinstalar antes, e isso apaga todas as sessões. Aumente o `versionCode` em `android/build.gradle.kts` a cada versão.
+## O que falta testar
 
-## Instalar no computador
+A versão 0.2.1 é um pré-lançamento. Passou pelos testes automáticos, por Androids virtuais (8, 14 e 16), por uma máquina Linux e por um simulador de Windows. Falta passar por:
 
-No Windows 10 ou 11 de 64 bits:
+- um celular de verdade, que vai dizer tempo, bateria, aquecimento e memória;
+- TalkBack e os leitores de tela do computador;
+- Windows e macOS em máquinas reais;
+- os provedores de LLM com chave de verdade: os custos mostrados são estimativas;
+- o modelo `qwen4`, que pede mais memória do que a máquina de teste tem.
 
-1. Abra as [versões publicadas](https://github.com/leocoradi/Transcri-o-RPG/releases) e baixe o arquivo terminado em `windows.zip`.
-2. Clique nele com o botão direito, escolha *Extrair Tudo* e abra o `Rolou.exe` de dentro da pasta `Rolou`.
-3. O programa não tem assinatura digital, e o Windows avisa na primeira vez: clique em *Mais informações* e em *Executar assim mesmo*.
+Antes de confiar nele uma sessão importante, grave alguns minutos e ouça.
 
-Para trocar de versão, feche o app, apague a pasta e extraia a nova. As sessões ficam em outro lugar e continuam lá.
+## Documentação
 
-No Ubuntu 24.04 ou mais novo, baixe o `.deb` e rode `sudo apt install ./` seguido do nome do arquivo.
+| Página | O que tem |
+| :--- | :--- |
+| [Instalar](docs/instalar.md) | Passo a passo em cada sistema, modelos de fala, atualização e onde ficam as sessões |
+| [Guia de uso](docs/guia.md) | Da campanha à exportação, com as telas |
+| [Usar uma LLM](docs/llm.md) | Provedores, custos, planos grátis e o Qwen4 no computador |
+| [Privacidade](docs/privacidade.md) | O que fica, o que sai, para onde e como apagar |
+| [Montar e mudar o app](docs/desenvolver.md) | Compilar, assinar, testar e achar cada parte do código |
+| [Teste técnico da transcrição](docs/fase-3-teste-tecnico.md) | Acerto, nomes, vozes, tempo e memória, com as tabelas completas |
 
-No notebook, grave com a tampa aberta e, se der, ligado na tomada. Com a tampa fechada ele dorme, e a gravação é interrompida. No Windows, a tela fica acesa enquanto grava.
-
-As sessões ficam em `%LOCALAPPDATA%\Rolou` no Windows, em `~/Library/Application Support/Rolou` no macOS e em `~/.local/share/rolou` no Linux. Desinstalar o app não apaga essa pasta.
-
-## Montar o app do computador
-
-É o caminho para o macOS e para as outras distribuições de Linux, que não têm arquivo pronto. Precisa do JDK 21.
-
-```sh
-./gradlew :computador:run
-./gradlew :computador:packageDistributionForCurrentOS
-```
-
-O primeiro comando abre o app. O segundo monta o instalador do sistema em que você está (.msi, .dmg ou .deb) em `computador/build/compose/binaries/main`. Aumente o `packageVersion` em `computador/build.gradle.kts` a cada versão. `:computador:createDistributable` monta só a pasta do app, que funciona sem instalar: é ela que vai no `windows.zip`.
-
-## Usar uma LLM
-
-Resumo narrativo e revisão da transcrição são opcionais. Eles usam uma chave de API sua, cadastrada em Ajustes, da OpenAI, da Anthropic, do Google, da Groq ou da NVIDIA. No app do computador também dá para usar um modelo que roda nele, sem chave.
-
-Três deles têm acesso grátis:
-
-- **Groq** ([chave](https://console.groq.com/keys)): com o limite de 200 mil tokens por dia, uma sessão de 2 horas cabe em um dia e uma de 4 horas leva dois. O app para na cota e continua de onde parou. Esse tempo vem de uma simulação com os limites publicados.
-- **Google** ([chave](https://aistudio.google.com/apikey)): no plano grátis, ele usa o texto para melhorar os produtos dele, e gente da equipe pode ler.
-- **NVIDIA** ([chave](https://build.nvidia.com)), com os modelos Nemotron: o acesso é para teste. Pelos [termos](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf), ela guarda o texto por 30 dias, pode usar para melhorar os modelos dela e pede que não haja dados pessoais.
-
-### Qwen4 no computador
-
-1. Instale o [Ollama](https://ollama.com/download).
-2. No terminal, baixe o modelo, de 37 GB: `ollama pull qwen4`
-3. No Rolou, abra uma sessão transcrita e toque em *Resumo* e em *Ligar o resumo narrativo*. Escolha *Neste computador*, toque em *Usar* e em *Resumir*.
-
-O `qwen4` pede cerca de 24 GB de memória livre. Com 16 GB, baixe o `qwen3.5`, de 6,6 GB, e escreva esse nome no campo *Modelo*. O texto não sai do computador: o app recusa os modelos do Ollama que rodam nos servidores dele, os de nome terminado em `cloud`. O Ollama consulta ollama.com sozinho para ver que modelos existem, sem mandar o seu texto. Com a variável de ambiente `OLLAMA_NO_CLOUD=1` ele desliga essa consulta e os modelos de fora.
-
-Este caminho foi testado no Linux com o Qwen3.5 de 4 bilhões de parâmetros. O `qwen4` ainda não rodou com o app, porque a máquina de teste tem 16 GB. Sem placa de vídeo, o modelo de teste escreveu cerca de 5 tokens por segundo.
-
-## Testar
-
-```sh
-./gradlew :compartilhado:computadorTest
-./gradlew :compartilhado:lintAndroidMain
-```
-
-O primeiro comando cobre gravação em blocos e recuperação, junção da transcrição, vozes, exportação, chaves, envio à LLM com um servidor local e as telas. O segundo procura chamadas que só existem em Android mais novo que o 8: elas passam nos testes do computador e fecham o app em celular antigo. Para medir o acerto da transcrição em um áudio seu, veja o fim de `docs/fase-3-teste-tecnico.md`.
-
-## Pastas
-
-| Pasta | O que tem |
-| --- | --- |
-| `compartilhado` | Tudo que é igual no celular e no computador: gravação, fala, resumo, LLM, exportação e telas |
-| `android` | Aplicativo do celular |
-| `computador` | Aplicativo do computador |
-| `assetmanager` | Classe vazia do Android que a biblioteca de fala exige para abrir no computador |
-| `marca` | Manual de marca, símbolo, ícones e protótipo |
-| `docs` | Teste técnico da transcrição |
-
-Licenças de terceiros em `LICENCAS.md`.
+As bibliotecas, os modelos de fala e a fonte têm licenças próprias, listadas em [LICENCAS.md](LICENCAS.md). As telas desta página mostram uma sessão de exemplo.
