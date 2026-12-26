@@ -19,7 +19,6 @@
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:label="Rolou"
-        android:largeHeap="true"
         android:supportsRtl="true"
         android:theme="@style/Theme.Rolou.Abertura"
         android:usesCleartextTraffic="false">

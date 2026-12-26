@@ -22,6 +22,8 @@ data class Sessao(
     val marcas: List<Double> = emptyList(),
     /** Até onde a transcrição já foi, em segundos. */
     val transcrito: Double = 0.0,
+    /** Quantas pessoas a separação das vozes achou. */
+    val pessoas: Int = 0,
     /** O que interrompeu a gravação ou a transcrição, já em português para a tela. */
     val aviso: String? = null,
 ) {
@@ -52,11 +54,19 @@ data class Transcricao(val pessoas: List<Pessoa> = emptyList(), val falas: List<
         )
     }
 
-    fun corrigeAutor(indice: Int, pessoa: Int) = copy(falas = falas.mapIndexed { i, f -> if (i == indice) f.copy(pessoa = pessoa) else f })
+    /** Uma [pessoa] que ainda não existe entra na lista, e quem ficou sem nenhuma fala sai. */
+    fun corrigeAutor(indice: Int, pessoa: Int): Transcricao {
+        val novas = falas.mapIndexed { i, f -> if (i == indice) f.copy(pessoa = pessoa) else f }
+        val com = novas.mapNotNull { it.pessoa }.toSet()
+        return Transcricao((pessoas + listOf(Pessoa(pessoa)).filter { n -> pessoas.none { it.id == n.id } }).filter { it.id in com }, novas)
+    }
+
+    /** A fala que estava no ar, ou tinha acabado de acontecer, em um ponto do áudio. */
+    fun falaEm(segundos: Double) = falas.indexOfLast { it.ini <= segundos }
 
     fun segundosPorPessoa(): Map<Int?, Double> = falas.groupBy { it.pessoa }.mapValues { (_, f) -> f.sumOf { it.fim - it.ini } }
 
-    /** De 5 a 10 s da pessoa falando sem parar, para reconhecer a voz; null se ela não falou tudo isso de uma vez. */
+    /** O trecho em que a pessoa mais falou sem parar, até 10 s, para reconhecer a voz. Fica com menos de 5 s só se ela nunca falou tudo isso. */
     fun amostra(pessoa: Int): ClosedFloatingPointRange<Double>? {
         var melhor: ClosedFloatingPointRange<Double>? = null
         var ini = 0.0
@@ -67,6 +77,6 @@ data class Transcricao(val pessoas: List<Pessoa> = emptyList(), val falas: List<
             fim = f.fim
             if (melhor == null || fim - ini > melhor.endInclusive - melhor.start) melhor = ini..fim
         }
-        return melhor?.takeIf { it.endInclusive - it.start >= 5 }?.let { it.start..minOf(it.endInclusive, it.start + 10) }
+        return melhor?.let { it.start..minOf(it.endInclusive, it.start + 10) }
     }
 }

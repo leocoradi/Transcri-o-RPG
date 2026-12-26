@@ -28,10 +28,12 @@ import rolou.audio.Parada
 import rolou.audio.Tocador
 import rolou.dados.Acervo
 import rolou.dados.Ajustes
+import rolou.dados.Campanha
 import rolou.dados.Etapa
 import rolou.dados.GuardaAjustes
 import rolou.dados.Motor
 import rolou.dados.Sessao
+import rolou.dados.Transcricao
 import rolou.fala.Arquivo
 import rolou.fala.Modelo
 import rolou.fala.Modelos
@@ -62,9 +64,9 @@ class Rolou(val aparelho: Aparelho) {
 
     private val _gravacao = MutableStateFlow<Gravacao?>(null)
     val gravacao: StateFlow<Gravacao?> = _gravacao.asStateFlow()
-    private val _andamento = MutableStateFlow<Andamento?>(null)
+    internal val _andamento = MutableStateFlow<Andamento?>(null)
     val andamento: StateFlow<Andamento?> = _andamento.asStateFlow()
-    private val _importando = MutableStateFlow<Importando?>(null)
+    internal val _importando = MutableStateFlow<Importando?>(null)
     val importando: StateFlow<Importando?> = _importando.asStateFlow()
     private val _recados = MutableSharedFlow<String>(extraBufferCapacity = 8)
     /** Frases curtas que a tela mostra uma vez. */
@@ -132,7 +134,14 @@ class Rolou(val aparelho: Aparelho) {
         marca(g.sessao, g.gravador.estado.value.segundos)
     }
 
-    fun marca(sessao: String, segundos: Double) = acervo.muda(sessao) { it.copy(marcas = (it.marcas + segundos).sorted()) }
+    fun marca(sessao: String, segundos: Double) {
+        if (muda(sessao) { it.copy(marcas = (it.marcas + segundos).distinct().sorted()) }) recado("Momento marcado em ${hms(segundos)}.")
+    }
+
+    /** Toca um trecho da sessão aberta. Durante uma gravação não: o som da sessão velha entraria na nova. */
+    fun ouve(de: Double, ate: Double? = null) {
+        if (_gravacao.value != null) recado("Encerre a gravação atual para ouvir.") else if (ate == null) tocador.toca(de) else tocador.toca(de, ate)
+    }
 
     // Importação
 
@@ -235,8 +244,9 @@ class Rolou(val aparelho: Aparelho) {
                 modelos.vozes(aparelho.fios).use { p.separaVozes(it, segue, relogio(id, Etapa.Vozes, som.segundos)) }
             }
             if (segue()) {
-                acervo.salva(id, p.monta(glossario(id)))
-                acervo.muda(id) { it.copy(etapa = Etapa.Pronta, aviso = null) }
+                val t = p.monta(glossario(id))
+                acervo.salva(id, t)
+                acervo.muda(id) { it.copy(etapa = Etapa.Pronta, pessoas = t.pessoas.size, aviso = null) }
                 p.limpa()
             } else {
                 // Parou por causa de uma gravação: volta para a fila e continua depois dela.
@@ -258,7 +268,27 @@ class Rolou(val aparelho: Aparelho) {
         modelos.baixa(quais, segue) { falta -> andou(quais.sumOf { it.bytes } - falta.toDouble()) }
     }
 
-    private fun glossario(id: String): List<String> {
+    /** Correção feita à mão: nome, autoria ou junção de pessoas. */
+    fun corrige(id: String, t: Transcricao) {
+        escopo.launch {
+            try {
+                acervo.salva(id, t)
+                acervo.muda(id) { it.copy(pessoas = t.pessoas.size) }
+            } catch (e: IOException) {
+                recado("Não deu para salvar a correção. Veja se há espaço livre.")
+            }
+        }
+    }
+
+    /** Escreve algo pequeno que a tela pediu. Se o disco recusar, avisa e devolve false. */
+    private fun guarda(faz: () -> Unit): Boolean = try { faz(); true } catch (e: IOException) { recado("Não deu para salvar. Veja se há espaço livre."); false }
+
+    fun salva(c: Campanha) = guarda { acervo.salva(c) }
+    fun apagaCampanha(id: String) = guarda { acervo.apagaCampanha(id) }
+    fun muda(id: String, como: (Sessao) -> Sessao) = guarda { acervo.muda(id, como) }
+    fun ajusta(como: (Ajustes) -> Ajustes) = guarda { ajustes.muda(como) }
+
+    fun glossario(id: String): List<String> {
         val campanha = acervo.sessoes.value.find { it.id == id }?.campanha
         return acervo.campanhas.value.find { it.id == campanha }?.glossario.orEmpty()
     }
@@ -320,6 +350,3 @@ fun texto(a: Aviso) = when (a) {
     Aviso.MicrofoneTomado -> "Este trecho fica em silêncio. O som volta sozinho quando a ligação ou o outro app terminar."
     Aviso.MicrofoneCaiu -> "O app está tentando de novo. O que já foi gravado está salvo."
 }
-
-/** Bytes em MB ou GB, com vírgula. */
-fun tamanho(bytes: Long): String = if (bytes < 950_000_000) "${(bytes + 500_000) / 1_000_000} MB" else "%.1f GB".format(java.util.Locale.forLanguageTag("pt-BR"), bytes / 1e9)

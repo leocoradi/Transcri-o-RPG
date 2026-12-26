@@ -1,6 +1,7 @@
 package rolou
 
 import android.Manifest
+import android.content.ClipData
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -8,12 +9,15 @@ import android.os.Build
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalContext
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -82,3 +86,8 @@ actual fun comMicrofone(negou: () -> Unit, comeca: () -> Unit): () -> Unit {
         if (faltam.isEmpty()) comeca() else pede.launch(faltam.toTypedArray())
     }
 }
+
+@Composable
+actual fun BoxScope.Rolagem(lista: LazyListState) = Unit
+
+actual fun paraCopiar(texto: String) = ClipEntry(ClipData.newPlainText("Rolou", texto))

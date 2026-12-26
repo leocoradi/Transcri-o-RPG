@@ -12,6 +12,7 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { App() }
+        val partida = (application as RolouApp).partida
+        setContent { App(partida) }
     }
 }

@@ -49,6 +49,7 @@ kotlin {
             api(libs.compose.foundation)
             api(libs.compose.material3)
             implementation(libs.compose.resources)
+            implementation(libs.compose.backhandler)
             implementation(libs.serialization.json)
             api(libs.coroutines.core)
         }
@@ -83,7 +84,13 @@ kotlin {
                 implementation(libs.java.keyring)
             }
         }
-        val computadorTest by getting { dependencies { implementation(kotlin("test")) } }
+        val computadorTest by getting {
+            dependencies {
+                implementation(kotlin("test"))
+                implementation(libs.compose.ui.test)
+                implementation(compose.desktop.currentOs)
+            }
+        }
     }
 }
 

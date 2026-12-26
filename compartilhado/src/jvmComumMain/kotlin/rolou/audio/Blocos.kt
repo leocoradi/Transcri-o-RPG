@@ -5,6 +5,8 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.abs
+import kotlin.math.log10
 
 /** Tudo no app é mono de 16 kHz em 16 bits: é o que os modelos de fala leem. */
 const val TAXA = 16_000
@@ -69,6 +71,9 @@ private fun cabecalho(amostras: Int): ByteArray {
 }
 
 /** A sessão inteira vista como um som só, lida aos pedaços: quatro horas não cabem na memória de um celular. */
+/** Altura da barra, de 0 a 1, para um pico de 0 a 1. O ouvido percebe volume em escala logarítmica: -50 dB é o chão. */
+fun altura(pico: Float): Float = ((20 * log10(pico) + 50) / 50).coerceIn(0f, 1f)
+
 class Som(pasta: File) {
     // O tamanho vem do arquivo e não do cabeçalho, que fica zerado se o app morrer no meio do bloco.
     private val blocos = arquivos(pasta).map { it to ((it.length() - CABECALHO).coerceAtLeast(0) / 2) }.filter { it.second > 0 }
@@ -91,6 +96,11 @@ class Som(pasta: File) {
             pos += n
         }
         return saida
+    }
+
+    /** Volume em [n] pontos, para desenhar a onda. Lê só 100 ms de cada ponto, para uma sessão de horas abrir na hora. */
+    fun onda(n: Int, de: Double = 0.0, ate: Double = segundos): List<Float> = List(n) { i ->
+        altura(le(((de + (ate - de) * (i + 0.5) / n) * TAXA).toLong(), TAXA / 10).maxOfOrNull { abs(it.toInt()) }?.div(32768f) ?: 0f)
     }
 
     fun leFloat(inicio: Long, quantas: Int) = le(inicio, quantas).let { s -> FloatArray(s.size) { s[it] / 32768f } }
