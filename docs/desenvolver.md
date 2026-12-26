@@ -37,7 +37,7 @@ Precisa do JDK 21. É o caminho para o macOS e para as distribuições de Linux 
 
 O primeiro comando abre o app. O segundo monta o instalador do sistema em que você está (`.msi`, `.dmg` ou `.deb`) em `computador/build/compose/binaries/main`. Até agora só o `.deb` foi montado e instalado.
 
-`./gradlew :computador:createDistributable` monta só a pasta do app, que abre sem instalar. É ela que vai no `windows.zip`.
+`./gradlew :computador:createDistributable` monta só a pasta do app, que abre sem instalar. No Windows, essa pasta compactada é o `windows.zip`. O da 0.2.1 foi montado no Linux, com o `jpackage` do Windows em um simulador; o comando ainda não rodou em um Windows de verdade.
 
 ## Testar
 
@@ -46,9 +46,7 @@ O primeiro comando abre o app. O segundo monta o instalador do sistema em que vo
 ./gradlew :compartilhado:lintAndroidMain
 ```
 
-O primeiro comando cobre a gravação em blocos e a recuperação depois de uma queda, a transcrição, as vozes, a exportação, as chaves, o envio à LLM com um servidor local e as telas. O segundo procura chamadas que só existem em Android mais novo que o 8: elas passam nos testes do computador e fecham o app em celular antigo.
-
-Para medir o acerto em um áudio seu, veja o fim do [teste técnico](fase-3-teste-tecnico.md#escolhas-que-saíram-do-teste).
+O primeiro comando cobre a gravação em blocos e a recuperação depois de uma queda, as etapas da transcrição e das vozes, a exportação, as chaves, o envio à LLM com um servidor local e as telas. Ele não roda os modelos de fala: o acerto deles é medido à parte, com um áudio seu, como mostra o fim do [teste técnico](fase-3-teste-tecnico.md#escolhas-que-saíram-do-teste). O segundo procura chamadas que só existem em Android mais novo que o 8: elas passam nos testes do computador e fecham o app em celular antigo.
 
 ## Pastas
 
