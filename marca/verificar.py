@@ -29,6 +29,7 @@ PARES = [(t, f, 4.5) for t in ("onSurface", "onSurfaceVariant", "primary", "tert
 PARES += [(t, f, 3.0) for t in ("som", "outline") for f in FUNDOS]
 PARES += [("on" + c[0].upper() + c[1:], c, 4.5) for c in ("primary", "secondary", "tertiary", "error", "primaryContainer", "secondaryContainer", "tertiaryContainer", "errorContainer")]
 PARES += [("inverseOnSurface", "inverseSurface", 4.5), ("inversePrimary", "inverseSurface", 4.5), ("onSurface", "secondaryContainer", 4.5)]
+PARES += [(f"on{c}Fixed{v}", f"{c.lower()}Fixed{d}", 4.5) for c in ("Primary", "Secondary", "Tertiary") for v in ("", "Variant") for d in ("", "Dim")]
 PARES += [("background", f"pessoa{i}", 4.5) for i in range(1, 9)]  # número dentro do marcador
 
 # Machado, Oliveira e Fernandes (2009), severidade 1, em RGB linear

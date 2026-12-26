@@ -6,7 +6,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// Todos os papéis são definidos: o que faltasse cairia no roxo padrão do Material 3.
+// Todos os papéis são definidos: o que faltasse cairia no roxo padrão do Material 3. Os "Fixed" pedem material3 1.9 ou mais novo.
 internal val EsquemaClaro = lightColorScheme(
     primary = Color(0xFF223F86),
     onPrimary = Color(0xFFFFFFFF),
@@ -44,6 +44,18 @@ internal val EsquemaClaro = lightColorScheme(
     surfaceContainer = Color(0xFFFFFFFF),
     surfaceContainerHigh = Color(0xFFFFFFFF),
     surfaceContainerHighest = Color(0xFFFFFFFF),
+    primaryFixed = Color(0xFFD5DFFA),
+    primaryFixedDim = Color(0xFF9DB7F5),
+    onPrimaryFixed = Color(0xFF14275A),
+    onPrimaryFixedVariant = Color(0xFF14275A),
+    secondaryFixed = Color(0xFFDCE2EE),
+    secondaryFixedDim = Color(0xFFC3CBDA),
+    onSecondaryFixed = Color(0xFF10182B),
+    onSecondaryFixedVariant = Color(0xFF10182B),
+    tertiaryFixed = Color(0xFFFFBE3D),
+    tertiaryFixedDim = Color(0xFFFFBE3D),
+    onTertiaryFixed = Color(0xFF10182B),
+    onTertiaryFixedVariant = Color(0xFF10182B),
 )
 
 internal val EsquemaEscuro = darkColorScheme(
@@ -83,6 +95,18 @@ internal val EsquemaEscuro = darkColorScheme(
     surfaceContainer = Color(0xFF18213A),
     surfaceContainerHigh = Color(0xFF18213A),
     surfaceContainerHighest = Color(0xFF18213A),
+    primaryFixed = Color(0xFFD5DFFA),
+    primaryFixedDim = Color(0xFF9DB7F5),
+    onPrimaryFixed = Color(0xFF14275A),
+    onPrimaryFixedVariant = Color(0xFF14275A),
+    secondaryFixed = Color(0xFFDCE2EE),
+    secondaryFixedDim = Color(0xFFC3CBDA),
+    onSecondaryFixed = Color(0xFF10182B),
+    onSecondaryFixedVariant = Color(0xFF10182B),
+    tertiaryFixed = Color(0xFFFFBE3D),
+    tertiaryFixedDim = Color(0xFFFFBE3D),
+    onTertiaryFixed = Color(0xFF10182B),
+    onTertiaryFixedVariant = Color(0xFF10182B),
 )
 
 /** Cores sem papel equivalente no Material 3. */
