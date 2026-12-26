@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.Rolou" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/rolou_fundo</item>
+    </style>
+    <style name="Theme.Rolou.Abertura" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/rolou_fundo</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/rolou_abertura</item>
+        <item name="postSplashScreenTheme">@style/Theme.Rolou</item>
+    </style>
+</resources>
