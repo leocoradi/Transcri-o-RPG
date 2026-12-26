@@ -29,10 +29,11 @@ fun corrigeNomes(texto: String, glossario: List<String>): String {
     var copiado = 0
     var i = 0
     while (i < palavras.size) {
+        val abreFrase = i == 0 || texto.substring(palavras[i - 1].last + 1, palavras[i].first).any { it in ".!?" }
         val achado = nomes.asSequence().flatMap { n -> ((n.third + 1) downTo 1).asSequence().map { n to it } }
             .filter { (_, k) -> i + k <= palavras.size }
             .map { (n, k) -> Triple(n, k, texto.substring(palavras[i].first, palavras[i + k - 1].last + 1)) }
-            .filter { (n, k, t) -> iguais(n.second, n.third, k, t) }
+            .filter { (n, k, t) -> iguais(n.second, n.third, k, t, abreFrase) }
             .minByOrNull { (n, _, t) -> letras(n.second, som(t)) }
         if (achado == null) { i++; continue }
         val (nome, k, _) = achado
@@ -43,14 +44,15 @@ fun corrigeNomes(texto: String, glossario: List<String>): String {
     return saida.append(texto, copiado, texto.length).toString()
 }
 
-private fun iguais(alvo: String, palavrasDoNome: Int, k: Int, trecho: String): Boolean {
+private fun iguais(alvo: String, palavrasDoNome: Int, k: Int, trecho: String, abreFrase: Boolean): Boolean {
     if (trecho.any { it in ".,;:!?\n" }) return false
     val s = som(trecho)
     // Nome partido em mais palavras ("Vai Lindra") ou colado precisa soar igual.
     val folga = if (k != palavrasDoNome) 0 else if (alvo.length >= 8) 2 else if (alvo.length >= 5) 1 else 0
     val erros = letras(alvo, s)
     if (erros > folga) return false
-    return if (erros == 0) s.length >= 4 || trecho.first().isUpperCase() else trecho.split(' ').all { it.first().isUpperCase() || it.length <= 3 } && trecho.first().isUpperCase()
+    // Som curto se confunde com palavra comum ("Keenn" e "quem"), e no começo da frase a maiúscula não diz que é nome.
+    return if (erros == 0) s.length >= 4 || trecho.first().isUpperCase() && !abreFrase else trecho.split(' ').all { it.first().isUpperCase() || it.length <= 3 } && trecho.first().isUpperCase()
 }
 
 /** Distância de edição entre dois sons. */

@@ -33,7 +33,15 @@ class Acervo(raiz: File) {
 
     init {
         pastaSessoes.listFiles { f -> f.name.endsWith(APAGANDO) || f.name.endsWith(IMPORTANDO) }.orEmpty().forEach { it.deleteRecursively() }
-        _campanhas = MutableStateFlow(if (arquivoCampanhas.exists()) json.decodeFromString(arquivoCampanhas.readText()) else emptyList())
+        _campanhas = MutableStateFlow(
+            try {
+                if (arquivoCampanhas.exists()) json.decodeFromString(arquivoCampanhas.readText()) else emptyList()
+            } catch (_: IllegalArgumentException) {
+                // Fica guardado ao lado, e o app abre: as sessões não dependem das campanhas.
+                Files.move(arquivoCampanhas.toPath(), File("${arquivoCampanhas.path}.estragado").toPath(), REPLACE_EXISTING)
+                emptyList()
+            },
+        )
         _sessoes = MutableStateFlow(
             pastaSessoes.listFiles { f -> f.isDirectory }.orEmpty().mapNotNull { p ->
                 // Ficha perdida ou estragada não pode esconder o áudio: a sessão aparece com outro nome.

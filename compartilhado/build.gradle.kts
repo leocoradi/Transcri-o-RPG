@@ -16,10 +16,10 @@ val pacoteFala: Configuration by configurations.creating
 val classesFala = tasks.register<Copy>("classesFala") {
     val abre = objects.newInstance<Arquivos>().abre
     from(pacoteFala.elements.map { abre.zipTree(it.single()) }) { include("classes.jar") }
-    into(layout.buildDirectory.dir("fala"))
+    into(layout.buildDirectory.dir("fala/classes"))
     rename { "sherpa-onnx-classes.jar" }
 }
-val jarFala = files(layout.buildDirectory.file("fala/sherpa-onnx-classes.jar")).builtBy(classesFala)
+val jarFala = files(layout.buildDirectory.file("fala/classes/sherpa-onnx-classes.jar")).builtBy(classesFala)
 
 dependencies { pacoteFala("com.k2fsa:sherpa-onnx:${libs.versions.sherpa.get()}@aar") }
 

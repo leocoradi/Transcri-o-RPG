@@ -56,7 +56,9 @@ class ExportaTest {
     private val fonte = File("src/commonMain/composeResources/files/pdf.ttf").readBytes()
 
     @Test fun `pdf guarda o texto com acentos`() {
-        val x = paginas(doc.pdf(fonte)).single()
+        val pdf = doc.pdf(fonte)
+        File("build/telas").apply { mkdirs() }.resolve("exemplo.pdf").writeBytes(pdf) // para conferir em outro leitor
+        val x = paginas(pdf).single()
         assertTrue("1:12:11  Mestre_1  A ponte de Ormuã cede." in x, x)
         assertTrue("Voz não identificada  [inaudível]" in x, x)
     }

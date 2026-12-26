@@ -45,6 +45,15 @@ class AcervoTest {
         assertEquals("Sessão recuperada" to 1.0, volta.nome to volta.segundos)
     }
 
+    @Test fun `campanhas estragadas nao impedem o app de abrir`() {
+        File(raiz, "campanhas.json").writeText("[{\"id\":")
+        val a = Acervo(raiz)
+        assertEquals(emptyList(), a.campanhas.value)
+        a.salva(Campanha(nome = "Nova"))
+        assertEquals("[{\"id\":", File(raiz, "campanhas.json.estragado").readText())
+        assertEquals("Nova", Acervo(raiz).campanhas.value.single().nome)
+    }
+
     @Test fun `importacao so vira sessao quando termina`() {
         val a = Acervo(raiz)
         val s = Sessao(campanha = "", nome = "audio", inicio = 1, etapa = Etapa.Parada)
@@ -100,8 +109,9 @@ class AcervoTest {
         assertEquals(2, t.corrigeAutor(4, 2).falas[4].pessoa)
     }
 
-    @Test fun `amostra tem de 5 a 10 segundos`() {
+    @Test fun `amostra tem de 5 a 10 segundos, ou menos para quem nunca falou tudo isso`() {
         assertEquals(9.0..19.0, t.amostra(1))
-        assertNull(t.amostra(2))
+        assertEquals(7.0..9.0, t.amostra(2))
+        assertNull(t.amostra(9))
     }
 }

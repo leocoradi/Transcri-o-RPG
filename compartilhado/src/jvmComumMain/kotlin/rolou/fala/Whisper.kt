@@ -147,16 +147,15 @@ class Whisper(pasta: File, prefixo: String, fios: Int, private val nomes: () -> 
             .filter { it.texto.isNotEmpty() }
     }
 
-    /** Os nomes entram como se o modelo os tivesse acabado de ouvir, um por frase, já com marcas de tempo. */
+    /** Os nomes entram como texto anterior, em uma lista só. Um por frase, com tempo, o modelo copiava a lista no lugar da conversa. */
     private fun contextoDosNomes(): List<Int> {
         val saida = mutableListOf<Int>()
-        nomes().forEachIndexed { i, nome ->
-            val t = marca0 + min(1400, i * 100)
-            val frase = listOf(t) + codifica(" $nome.") + (t + 90)
+        for (nome in nomes()) {
+            val t = codifica(if (saida.isEmpty()) " $nome" else ", $nome")
             // Metade do contexto é do texto da janela; o que não couber aqui ainda passa pela correção por som.
-            if (saida.size + frase.size <= contexto / 2 - 1) saida += frase
+            if (saida.size + t.size <= contexto / 2 - 2) saida += t
         }
-        return if (saida.isEmpty()) emptyList() else listOf(anterior) + saida
+        return if (saida.isEmpty()) emptyList() else listOf(anterior) + saida + codifica(".")
     }
 
     private fun codifica(texto: String): List<Int> = PALAVRA.findAll(texto).flatMap { m ->

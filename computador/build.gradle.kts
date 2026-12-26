@@ -31,7 +31,7 @@ compose.desktop.application {
     nativeDistributions {
         targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
         appResourcesRootDir = layout.buildDirectory.dir("recursos")
-        modules("java.net.http", "java.naming", "jdk.unsupported")
+        modules("java.net.http", "java.naming", "jdk.localedata", "jdk.unsupported") // localedata: datas e números em português
         packageName = "Rolou"
         packageVersion = "1.0.0"
         description = "Grava, transcreve e resume sessões de RPG de mesa"

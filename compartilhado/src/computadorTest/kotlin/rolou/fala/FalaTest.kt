@@ -105,6 +105,7 @@ class FalaTest {
         assertEquals("O capitão do Ferro-Velho, o Grumbak!", corrigeNomes("O capitão do ferro velho, o Grumbach!", g))
         assertEquals("Eldrin olhou, Eldrin falou.", corrigeNomes("Eldrino olhou, Eldrin falou.", g))
         assertEquals("A gente vende pedra e torneio.", corrigeNomes("A gente vende pedra e torneio.", g))
+        assertEquals("Quem bateu? Foi o Keenn. Quem?", corrigeNomes("Quem bateu? Foi o Quen. Quem?", listOf("Keenn")))
         assertEquals("", corrigeNomes("", g))
         assertEquals("sem glossário", corrigeNomes("sem glossário", emptyList()))
     }
