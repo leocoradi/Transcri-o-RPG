@@ -1,6 +1,6 @@
 # Rolou
 
-Grava, transcreve e resume sessões de RPG de mesa em português, no Android e no computador (Windows, macOS e Linux). A transcrição e a separação de vozes rodam no aparelho. Texto ou áudio só sai dele se você ligar um provedor em Ajustes.
+Grava, transcreve e resume sessões de RPG de mesa em português, no Android e no computador (Windows, macOS e Linux). A transcrição e a separação de vozes rodam no aparelho. Texto ou áudio só sai dele se você ligar um provedor em Ajustes. O app também não manda dados de uso: o envio que o ONNX Runtime traz ligado de fábrica é desligado antes de a biblioteca carregar.
 
 ## Instalar no celular
 

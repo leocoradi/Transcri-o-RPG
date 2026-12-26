@@ -44,15 +44,15 @@ internal class AudioDoAndroid(private val contexto: Context, private val uri: Ur
         var converte: Reamostra? = null
         var fimDaLeitura = false
         while (true) {
-            if (!fimDaLeitura) {
-                val i = codec.dequeueInputBuffer(10_000)
-                if (i >= 0) {
-                    val n = leitor.readSampleData(codec.getInputBuffer(i)!!, 0)
-                    fimDaLeitura = n < 0
-                    if (fimDaLeitura) codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                    else codec.queueInputBuffer(i, 0, n, leitor.sampleTime, 0)
-                    leitor.advance()
-                }
+            // Enche todas as entradas livres: com uma por volta, o decodificador passa a maior parte do tempo esperando.
+            while (!fimDaLeitura) {
+                val i = codec.dequeueInputBuffer(0)
+                if (i < 0) break
+                val n = leitor.readSampleData(codec.getInputBuffer(i)!!, 0)
+                fimDaLeitura = n < 0
+                if (fimDaLeitura) codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                else codec.queueInputBuffer(i, 0, n, leitor.sampleTime, 0)
+                leitor.advance()
             }
             val o = codec.dequeueOutputBuffer(info, 10_000)
             if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { formato = codec.outputFormat; converte = null }
@@ -72,13 +72,11 @@ internal class AudioDoAndroid(private val contexto: Context, private val uri: Ur
     private fun mono(b: ByteBuffer, formato: MediaFormat): FloatArray {
         val canais = formato.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
         val pcm = if (formato.containsKey(MediaFormat.KEY_PCM_ENCODING)) formato.getInteger(MediaFormat.KEY_PCM_ENCODING) else AudioFormat.ENCODING_PCM_16BIT
-        val le: (Int) -> Float
-        val quadros: Int
-        when (pcm) {
-            AudioFormat.ENCODING_PCM_FLOAT -> { val f = b.asFloatBuffer(); quadros = f.remaining() / canais; le = f::get }
-            AudioFormat.ENCODING_PCM_16BIT -> { val s = b.asShortBuffer(); quadros = s.remaining() / canais; le = { s.get(it) / 32768f } }
+        val som = when (pcm) {
+            AudioFormat.ENCODING_PCM_FLOAT -> b.asFloatBuffer().let { f -> FloatArray(f.remaining()) { f.get() } }
+            AudioFormat.ENCODING_PCM_16BIT -> b.asShortBuffer().let { s -> FloatArray(s.remaining()) { s.get() / 32768f } }
             else -> throw IOException("Formato de som não previsto: $pcm")
         }
-        return FloatArray(quadros) { q -> var soma = 0f; for (c in 0 until canais) soma += le(q * canais + c); soma / canais }
+        return FloatArray(som.size / canais) { q -> var soma = 0f; for (c in 0 until canais) soma += som[q * canais + c]; soma / canais }
     }
 }

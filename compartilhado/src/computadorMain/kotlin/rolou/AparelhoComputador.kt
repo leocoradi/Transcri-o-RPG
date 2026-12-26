@@ -23,6 +23,16 @@ private enum class Sistema { Windows, Mac, Linux }
 
 private val SISTEMA = System.getProperty("os.name").lowercase().let { if (it.startsWith("win")) Sistema.Windows else if ("mac" in it) Sistema.Mac else Sistema.Linux }
 
+/**
+ * O ONNX Runtime manda dados de uso e um identificador do aparelho à Microsoft, salvo se esta variável existir quando ele carrega.
+ * O Java não muda as variáveis do próprio processo; a biblioteca C do sistema muda.
+ */
+fun semTelemetria() {
+    val erro = if (SISTEMA == Sistema.Windows) Function.getFunction("ucrtbase", "_putenv_s").invokeInt(arrayOf<Any>("ORT_DISABLE_TELEMETRY", "1"))
+    else Function.getFunction("c", "setenv").invokeInt(arrayOf<Any>("ORT_DISABLE_TELEMETRY", "1", 1))
+    check(erro == 0) { "Não deu para desligar o envio de dados de uso" }
+}
+
 class AparelhoComputador : Aparelho {
     override val pasta: File = when (SISTEMA) {
         Sistema.Windows -> File(System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"), "Rolou")

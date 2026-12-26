@@ -21,6 +21,7 @@ import rolou.AparelhoComputador
 import rolou.App
 import rolou.Partida
 import rolou.Rolou
+import rolou.semTelemetria
 import rolou.tema.TemaRolou
 import rolou.ui.Botao
 import rolou.ui.Escolhas
@@ -31,6 +32,7 @@ import rolou.ui.Tipo
 private val ICONE = BitmapPainter(ImageIO.read(Partida::class.java.getResource("/rolou.png")).toComposeImageBitmap())
 
 fun main() {
+    semTelemetria()
     // Duas bibliotecas trazem o ONNX Runtime; no Windows, a primeira carregada serve às duas, e só esta tem tudo.
     OrtEnvironment.getEnvironment()
     val partida = Partida { Rolou(AparelhoComputador()) }

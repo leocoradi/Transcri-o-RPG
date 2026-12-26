@@ -105,14 +105,19 @@ private fun abreApp(c: Context) =
 class Servico : Service() {
     private val escopo = CoroutineScope(Dispatchers.Main)
     private var segue: Job? = null
+    /** Parar vale só para este pedido: se a gravação acaba e a transcrição já pediu o serviço de novo, ele continua aberto. */
+    private var pedido = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        pedido = startId
         val a = AparelhoAndroid.atual
+        val agora = a?.trabalhando?.value
         // O Android exige a notificação em poucos segundos, mesmo que o trabalho já tenha acabado.
-        mostra(a, a?.trabalhando?.value ?: Trabalho.Processando("Rolou", 0f))
-        if (a == null) stopSelf() else if (segue == null) segue = escopo.launch { a.trabalhando.collect { if (it == null) stopSelf() else mostra(a, it) } }
+        mostra(a, agora ?: Trabalho.Processando("Rolou", 0f))
+        if (agora == null) stopSelf(startId)
+        else if (segue == null) segue = escopo.launch { a.trabalhando.collect { if (it == null) stopSelf(pedido) else mostra(a, it) } }
         return START_NOT_STICKY
     }
 

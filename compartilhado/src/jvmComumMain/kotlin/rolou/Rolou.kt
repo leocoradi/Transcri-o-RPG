@@ -105,7 +105,7 @@ class Rolou(val aparelho: Aparelho, endereco: (Provedor) -> String = Provedor::e
                 when {
                     g != null -> g
                     a != null -> Trabalho.Processando(titulo(a.etapa), (a.fracao * 100).toInt() / 100f)
-                    i != null -> Trabalho.Processando("Importando ${i.nome}", (i.fracao * 100).toInt() / 100f)
+                    i != null -> Trabalho.Processando("Importando ${i.nome}", i.fracao)
                     e != null -> Trabalho.Processando(if (e.funcao == Funcao.Resumo) "Resumindo a sessão" else "Revisando a transcrição", e.fracao)
                     else -> null
                 }
@@ -171,7 +171,8 @@ class Rolou(val aparelho: Aparelho, endereco: (Provedor) -> String = Provedor::e
             val s = Sessao(campanha = campanha, nome = audio.nome, inicio = System.currentTimeMillis(), etapa = Etapa.Parada)
             try {
                 acervo.importa(s) { pasta ->
-                    GravaBlocos(pasta).use { b -> audio.decodifica { som, f -> b.escreve(som); _importando.value = Importando(audio.nome, f) } }
+                    // De 1 em 1%: o som chega em pedaços de 23 ms, e a tela não precisa se redesenhar a cada um.
+                    GravaBlocos(pasta).use { b -> audio.decodifica { som, f -> b.escreve(som); _importando.value = Importando(audio.nome, (f * 100).toInt() / 100f) } }
                 }
                 recado("Áudio importado.")
                 if (prontoParaTranscrever()) transcreve(s.id)
