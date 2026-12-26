@@ -16,13 +16,16 @@ dependencies {
     implementation(compose.desktop.currentOs)
 }
 
-// As bibliotecas nativas de fala vão dentro do app instalado, na pasta de recursos dele.
-val nativosFala = tasks.register<Copy>("nativosFala") {
+// As bibliotecas nativas de fala e os textos das licenças vão dentro do app instalado, na pasta de recursos dele.
+val recursosDoApp = tasks.register<Copy>("recursosDoApp") {
     dependsOn(":compartilhado:extraiNativos")
     from(project(":compartilhado").layout.buildDirectory.dir("fala/nativos"))
+    from(rootProject.file("LICENCAS.md"))
+    from(rootProject.file("licencas")) { into("licencas") }
+    from(rootProject.file("marca/fontes/OFL.txt")) { into("marca/fontes") }
     into(layout.buildDirectory.dir("recursos/common"))
 }
-tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(nativosFala) }
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(recursosDoApp) }
 
 compose.desktop.application {
     mainClass = "rolou.computador.MainKt"
@@ -34,13 +37,15 @@ compose.desktop.application {
         targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
         appResourcesRootDir = layout.buildDirectory.dir("recursos")
         // localedata: datas e números em português. security.auth: o cofre de senhas do Linux não abre sem ele.
-        modules("java.net.http", "java.naming", "jdk.localedata", "jdk.security.auth", "jdk.unsupported")
+        // accessibility: sem ele o leitor de tela do Windows não lê o app, e o app nem abre para quem já usa um com Java.
+        modules("java.net.http", "java.naming", "jdk.accessibility", "jdk.localedata", "jdk.security.auth", "jdk.unsupported")
         packageName = "Rolou"
-        packageVersion = "1.0.0"
+        packageVersion = "0.2.0"
         description = "Grava, transcreve e resume sessões de RPG de mesa"
         windows { iconFile = File(icones, "rolou.ico"); menu = true; shortcut = true; upgradeUuid = "0f6e6a1c-6b0e-4f1e-9a53-0c1a4a3f7d52" }
         macOS {
             iconFile = File(icones, "rolou.icns")
+            packageVersion = "1.0.0" // O macOS só aceita a partir de 1.
             bundleID = "app.rolou.computador"
             infoPlist { extraKeysRawXml = "<key>NSMicrophoneUsageDescription</key><string>O Rolou grava o som da mesa.</string>" }
         }

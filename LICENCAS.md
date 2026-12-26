@@ -1,6 +1,6 @@
 # Licenças de terceiros
 
-O que vai dentro do app ou é baixado por ele, com a licença declarada por cada projeto.
+O que vai dentro do app ou é baixado por ele, com a licença declarada por cada projeto. Os textos estão em [`licencas/`](licencas) e acompanham o app do computador.
 
 ## Modelos de fala (baixados na primeira transcrição)
 
@@ -20,6 +20,7 @@ As versões em 8 bits vêm dos repositórios do [sherpa-onnx no Hugging Face](ht
 | --- | --- | --- |
 | Kotlin, kotlinx.coroutines, kotlinx.serialization | Android e computador | Apache 2.0 |
 | Compose Multiplatform, Skiko, AndroidX, JSpecify | Android e computador | Apache 2.0 |
+| [Skia](https://skia.org), dentro do Skiko | Computador | BSD de 3 cláusulas |
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | Android e computador | Apache 2.0 |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Android e computador | MIT |
 | [FFmpeg](https://ffmpeg.org/legal.html), pelo pacote da Bytedeco sem as partes GPL | Computador, para abrir áudio importado | LGPL 3 ou posterior |
@@ -31,7 +32,7 @@ As versões em 8 bits vêm dos repositórios do [sherpa-onnx no Hugging Face](ht
 | JNA | Computador | Apache 2.0 ou LGPL 2.1 |
 | OpenJDK 21 | Computador, dentro do instalador | GPL 2 com exceção Classpath |
 
-O FFmpeg fica em bibliotecas separadas dentro da pasta do app e pode ser trocado por outra compilação da mesma versão, como a LGPL pede. A licença foi lida da própria biblioteca (`avcodec_license`).
+O FFmpeg fica em bibliotecas separadas dentro da pasta do app e pode ser trocado por outra compilação da mesma versão, como a LGPL pede. A licença foi lida da própria biblioteca (`avcodec_license`). O código-fonte do FFmpeg 8.1.2 está em [ffmpeg.org/releases](https://ffmpeg.org/releases/), e a receita da compilação, nos [JavaCPP Presets](https://github.com/bytedeco/javacpp-presets). O do OpenJDK está em [openjdk.org](https://openjdk.org/projects/jdk-updates/).
 
 ## Imagens e fontes
 

@@ -22,6 +22,8 @@ android {
     }
     // O pacote de fala e o onnxruntime trazem a mesma biblioteca, na mesma versão.
     packaging { jniLibs.pickFirsts += "**/libonnxruntime.so" }
+    // Portas para C e C++ da biblioteca de fala, que o app não usa: 14 MB a menos.
+    packaging { jniLibs.excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so") }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

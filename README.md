@@ -39,16 +39,28 @@ O Android só atualiza o app quando a assinatura é a mesma. Com outra chave é 
 
 ## Instalar no computador
 
-Precisa do JDK 21.
+No Windows 10 ou 11 de 64 bits:
+
+1. Abra as [versões publicadas](https://github.com/leocoradi/Transcri-o-RPG/releases) e baixe o arquivo terminado em `windows.zip`.
+2. Clique nele com o botão direito, escolha *Extrair Tudo* e abra o `Rolou.exe` de dentro da pasta `Rolou`.
+3. O programa não tem assinatura digital, e o Windows avisa na primeira vez: clique em *Mais informações* e em *Executar assim mesmo*.
+
+Para trocar de versão, feche o app, apague a pasta e extraia a nova. As sessões ficam em outro lugar e continuam lá.
+
+No Ubuntu 24.04 ou mais novo, baixe o `.deb` e rode `sudo apt install ./` seguido do nome do arquivo.
+
+As sessões ficam em `%LOCALAPPDATA%\Rolou` no Windows, em `~/Library/Application Support/Rolou` no macOS e em `~/.local/share/rolou` no Linux. Desinstalar o app não apaga essa pasta.
+
+## Montar o app do computador
+
+É o caminho para o macOS e para as outras distribuições de Linux, que não têm arquivo pronto. Precisa do JDK 21.
 
 ```sh
 ./gradlew :computador:run
 ./gradlew :computador:packageDistributionForCurrentOS
 ```
 
-O primeiro comando abre o app. O segundo monta o instalador do sistema em que você está (.msi, .dmg ou .deb) em `computador/build/compose/binaries/main`.
-
-As sessões ficam em `%LOCALAPPDATA%\Rolou` no Windows, em `~/Library/Application Support/Rolou` no macOS e em `~/.local/share/rolou` no Linux. Desinstalar o app não apaga essa pasta.
+O primeiro comando abre o app. O segundo monta o instalador do sistema em que você está (.msi, .dmg ou .deb) em `computador/build/compose/binaries/main`. Aumente o `packageVersion` em `computador/build.gradle.kts` a cada versão. `:computador:createDistributable` monta só a pasta do app, que funciona sem instalar: é ela que vai no `windows.zip`.
 
 ## Usar uma LLM
 
