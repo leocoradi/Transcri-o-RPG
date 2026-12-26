@@ -19,9 +19,9 @@ internal fun conecta(endereco: String, cabecalhos: Map<String, String> = emptyMa
         cabecalhos.forEach(::setRequestProperty)
     }
 
-/** Pede ou, com [corpo], envia, e devolve o texto da resposta. */
-internal fun pede(endereco: String, cabecalhos: Map<String, String>, corpo: ByteArray? = null, tipo: String = "application/json", semResposta: Int = 30_000): String {
-    val c = conecta(endereco, cabecalhos, semResposta)
+/** Pede ou, com [corpo], envia, e devolve o texto da resposta. [abriu] recebe a conexão, para quem quiser desistir no meio. */
+internal fun pede(endereco: String, cabecalhos: Map<String, String>, corpo: ByteArray? = null, tipo: String = "application/json", semResposta: Int = 30_000, abriu: (HttpURLConnection) -> Unit = {}): String {
+    val c = conecta(endereco, cabecalhos, semResposta).also(abriu)
     try {
         // Os cabeçalhos levam a chave: seguir um desvio a entregaria a outro servidor.
         c.instanceFollowRedirects = false

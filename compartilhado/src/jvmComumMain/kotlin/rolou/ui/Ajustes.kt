@@ -18,6 +18,7 @@ import rolou.Rolou
 import rolou.dados.Etapa
 import rolou.dados.Motor
 import rolou.llm.Funcao
+import rolou.llm.LOCAL
 import rolou.porcento
 import rolou.recursos.Res
 import rolou.recursos.add
@@ -72,7 +73,8 @@ fun TelaAjustes(rolou: Rolou) {
                         if (f == Funcao.Resumo) "Resumo narrativo" else "Revisão da transcrição",
                         when {
                             !ligada -> if (f == Funcao.Resumo) "Desligado. Fica só o resumo básico." else "Desligada. Corrige nomes e pontuação quando ligada."
-                            uso == null -> "Ligado, mas falta uma chave de API."
+                            uso == null -> "Ligado, mas falta escolher o provedor."
+                            uso.first == LOCAL -> "Usa o modelo ${uso.second.modelo} neste computador, quando você pedir. O texto não sai daqui."
                             else -> "Envia o texto para ${uso.first.provedor.comArtigo}, com a chave ${uso.first.apelido}, quando você pedir."
                         },
                         ligada, { rolou.ajusta { x -> x.copy(ligadas = if (it) x.ligadas + f else x.ligadas - f) } },

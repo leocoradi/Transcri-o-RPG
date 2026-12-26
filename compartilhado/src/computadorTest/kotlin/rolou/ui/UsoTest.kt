@@ -27,9 +27,11 @@ import rolou.Rolou
 import rolou.dados.Etapa
 import rolou.dados.Motor
 import rolou.dados.recusa
+import rolou.llm.Funcao
 import rolou.llm.Provedor
 import rolou.llm.Servidor
 import rolou.llm.comoOpenAI
+import rolou.llm.ollama
 
 /** O caminho de quem usa: toca nos botões da tela e confere o que ficou guardado em disco. */
 @OptIn(ExperimentalTestApi::class)
@@ -264,6 +266,57 @@ class UsoTest {
                 toca("Resumo")
                 aparece("A ponte cedeu e o grupo perdeu a passagem.")
             }
+        }
+    }
+
+    @Test fun `resposta que volta antes de a tela ver o envio tambem aparece`() {
+        val s = Servidor { 200 to comoOpenAI(RESUMO_DE_TESTE) }
+        val r = comSessoes(pasta) { s.endereco }
+        s.use {
+            kotlinx.coroutines.runBlocking { assertNull(r.cadastra(Provedor.OpenAI, "Pessoal", "sk-teste-0123456789abcdef4f2a")) }
+            r.ajusta { it.copy(ligadas = setOf(Funcao.Resumo)) }
+            cena(r, listOf(Tela.Sessoes, Tela.Sessao("s1"))) {
+                aparece("A ponte cede")
+                toca("Resumo")
+                aparece("Enviar e resumir")
+                runOnUiThread {
+                    r.envios.envia("s1", Funcao.Resumo, r.acervo.transcricao("s1")!!)
+                    while (r.envios.atual.value != null) Thread.sleep(5)
+                }
+                aparece("A ponte cedeu e o grupo perdeu a passagem.")
+            }
+        }
+    }
+
+    @Test fun `no computador, o resumo sai de um modelo daqui, sem chave e sem internet`() {
+        val s = Servidor(atende = ollama { "" })
+        val r = comSessoes(pasta, temOllama = true) { s.endereco }
+        (r.aparelho as AparelhoFalso).internet.value = false
+        s.use {
+            cena(r, listOf(Tela.Sessoes, Tela.Sessao("s1"))) {
+                aparece("A ponte cede")
+                toca("Resumo")
+                toca("Ligar o resumo narrativo")
+                aparece("Falta escolher quem faz")
+                toca("Escolher provedor")
+                aparece("Pelo Ollama, sem chave e sem custo.")
+                onNodeWithText("Preço de entrada").assertDoesNotExist()
+                toca("Usar")
+                aparece("O modelo qwen4 faz tudo neste computador")
+                toca("Resumir")
+                aparece("ollama pull qwen4")
+                s.atende = ollama("""{"name":"qwen3.5:latest"}""") { RESUMO_DE_TESTE }
+                toca("Trocar provedor")
+                onNode(hasText("Modelo") and hasSetTextAction()).performTextClearance()
+                onNode(hasText("Modelo") and hasSetTextAction()).performTextInput("qwen3.5")
+                toca("Usar")
+                aparece("O modelo qwen3.5 faz tudo neste computador")
+                onNodeWithText("ollama pull qwen4", substring = true).assertDoesNotExist()
+                toca("Resumir")
+                aparece("A ponte cedeu e o grupo perdeu a passagem.")
+            }
+            assertEquals(emptyList(), r.chaves.lista.value)
+            assertFalse(java.io.File(pasta, "chaves.json").exists(), "o cofre de chaves não entra nesta história")
         }
     }
 

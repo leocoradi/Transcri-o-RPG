@@ -40,7 +40,7 @@ import rolou.tema.TemaRolou
  * Aparelho de mentira. O microfone entrega 65 s de uma vez e depois se cala, para a tela sossegar e o teste seguir; o
  * alto-falante engole o som no tempo certo.
  */
-class AparelhoFalso(override val pasta: File) : Aparelho {
+class AparelhoFalso(override val pasta: File, override val temOllama: Boolean = false) : Aparelho {
     @Volatile var carga: Int? = 82
     override val bateria = Bateria { carga }
     override val internet = MutableStateFlow(true)
@@ -85,8 +85,8 @@ const val RESUMO_DE_TESTE = """{
 "fora_do_jogo":[{"fala":5,"texto":"Conversa sobre refrigerante."}]}"""
 
 /** Três sessões e uma campanha, como no protótipo. */
-fun comSessoes(pasta: File, endereco: (Provedor) -> String = { "http://127.0.0.1:9/v1" }): Rolou {
-    val r = Rolou(AparelhoFalso(pasta), endereco)
+fun comSessoes(pasta: File, temOllama: Boolean = false, endereco: (Provedor) -> String = { "http://127.0.0.1:9/v1" }): Rolou {
+    val r = Rolou(AparelhoFalso(pasta, temOllama), endereco)
     val c = Campanha("c1", "Costa de Ormuã", listOf("Ormuã", "Ilka", "Tadeu", "Farol de Sarn", "Ordem do Sal"))
     r.acervo.salva(c)
     val dia = 86_400_000L

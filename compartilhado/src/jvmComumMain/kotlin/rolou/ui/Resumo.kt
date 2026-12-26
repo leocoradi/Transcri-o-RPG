@@ -35,7 +35,6 @@ import rolou.quantos
 import rolou.porcento
 import rolou.llm.Funcao
 import rolou.recursos.Res
-import rolou.recursos.cloud
 import rolou.recursos.content_copy
 import rolou.resumo.Momento
 import rolou.resumo.NomeCitado
@@ -63,7 +62,7 @@ private fun Narrativo(rolou: Rolou, s: Sessao, t: Transcricao) {
         }
         if (como == null) return@Cartao Detalhe("Abrindo o resumo")
         if (pronto == null) return@Cartao PedidoLlm(rolou, s, t, Funcao.Resumo, como)
-        Etiqueta("Feito com LLM", Res.drawable.cloud)
+        Etiqueta("Feito com LLM")
         val cheios = pronto.filterValues { it.isNotEmpty() }.entries
         if (cheios.isEmpty()) Detalhe("A LLM não encontrou nada da história nesta transcrição.")
         cheios.forEachIndexed { i, (assunto, notas) ->

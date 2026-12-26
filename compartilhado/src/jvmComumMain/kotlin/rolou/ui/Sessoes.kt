@@ -53,7 +53,9 @@ fun TelaSessoes(rolou: Rolou, nav: Navegacao) {
     val vazio = sessoes.isEmpty() && importando == null
 
     Moldura(
-        "Sessões", acoes = { BotaoIcone(Res.drawable.upload_file, "Importar áudio", importa) },
+        "Sessões",
+        // Com a lista vazia o botão grande já está no meio da tela, e com letra grande o nome não cabe ao lado do título.
+        acoes = { if (!vazio) if (letraGrande) BotaoIcone(Res.drawable.upload_file, "Importar áudio", importa) else Botao("Importar áudio", importa, tipo = Tipo.Texto, icone = Res.drawable.upload_file) },
         rodape = if (vazio) null else ({
             Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(top = Espaco.e1, bottom = Espaco.e2), horizontalAlignment = Alignment.CenterHorizontally) {
                 BotaoDado(Res.drawable.mic, if (gravacao == null) "Gravar sessão" else "Voltar para a gravação", grava)

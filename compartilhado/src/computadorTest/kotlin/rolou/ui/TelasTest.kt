@@ -5,6 +5,7 @@ import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,6 +22,7 @@ import rolou.dados.json
 import rolou.llm.Envio
 import rolou.llm.Feita
 import rolou.llm.Funcao
+import rolou.llm.LOCAL
 import rolou.llm.Provedor
 import rolou.llm.Uso
 import rolou.llm.objetoDe
@@ -97,6 +99,12 @@ class TelasTest {
         todas("resumo-parou", r, *s1) { abre(); espera("Parou na parte 2 de 2") }
         (r.aparelho as AparelhoFalso).internet.value = false
         todas("resumo-sem-internet", r, *s1) { abre(); espera("Sem internet") }
+        val daqui = comSessoes(java.io.File(pasta, "computador"), temOllama = true)
+        daqui.ajusta { it.copy(ligadas = setOf(Funcao.Resumo)) }
+        todas("resumo-sem-provedor", daqui, *s1) { abre(); espera("Falta escolher quem faz") }
+        todas("provedor-local", daqui, *s1) { abre(); espera("Falta escolher quem faz"); onNodeWithText("Escolher provedor").performClick(); espera("Pelo Ollama") }
+        daqui.ajusta { it.copy(usos = mapOf(Funcao.Resumo to Uso(LOCAL.id, "qwen4", 0.0))) }
+        todas("resumo-local", daqui, *s1) { abre(); espera("faz tudo neste computador") }
         r.devolve(Funcao.Resumo, FALAS.lastIndex, RESUMO_DE_TESTE)
         todas("resumo-pronto", r, *s1) { abre(); espera("Quem apagou a lanterna") }
         todas("exportar-narrativo", r, *s1) { espera("A ponte cede"); onNodeWithContentDescription("Copiar ou exportar").performClick(); espera("Formato do arquivo"); espera("Resumo narrativo") }
@@ -120,6 +128,10 @@ class TelasTest {
         val ate: suspend SkikoComposeUiTest.(String) -> Unit = { texto -> onNode(hasScrollToNodeAction()).performScrollToNode(hasText(texto, substring = true)) }
         todas("ajustes-llm", r, Tela.Ajustes) { ate("As chaves ficam cifradas") }
         todas("chave", r, Tela.Ajustes) { ate("Cadastrar chave"); onNodeWithText("Cadastrar chave").performClick(); espera("Fica cifrada neste aparelho") }
+        todas("chave-nvidia", r, Tela.Ajustes) {
+            ate("Cadastrar chave"); onNodeWithText("Cadastrar chave").performClick(); espera("Fica cifrada neste aparelho")
+            onAllNodesWithText("OpenAI").onLast().performClick(); espera("NVIDIA"); onNodeWithText("NVIDIA").performClick(); espera("O acesso grátis é para teste")
+        }
         todas("provedor", r, Tela.Ajustes) { ate("Resumo narrativo"); onAllNodesWithText("Provedor e modelo")[1].performClick(); espera("Nome do modelo") }
         (r.aparelho as AparelhoFalso).cofre = false
         runCatching { r.chaves.conta(r.chaves.lista.value.single()) }

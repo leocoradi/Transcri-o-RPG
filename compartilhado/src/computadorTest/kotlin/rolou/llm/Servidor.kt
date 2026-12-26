@@ -43,6 +43,12 @@ fun comoOpenAI(conteudo: String, fim: String = "stop") = buildJsonObject {
     putJsonArray("choices") { addJsonObject { put("finish_reason", fim); putJsonObject("message") { put("role", "assistant"); put("content", conteudo) } } }
 }.toString()
 
+/** Faz o papel do Ollama com estes modelos baixados. Pedido de texto vai para [atende]. */
+fun ollama(vararg modelos: String, atende: (Pedido) -> String): (Pedido) -> Pair<Int, String> = { p ->
+    if (p.caminho.endsWith("/api/tags")) 200 to modelos.joinToString(",", "{\"models\":[", "]}")
+    else 200 to buildJsonObject { putJsonObject("message") { put("role", "assistant"); put("content", atende(p)) }; put("done", true); put("done_reason", "stop") }.toString()
+}
+
 fun comoAnthropic(conteudo: String, fim: String = "end_turn") = buildJsonObject {
     put("stop_reason", fim)
     putJsonArray("content") {

@@ -147,6 +147,37 @@ class PartesTest {
         assertTrue(partes().faltam() > 0)
     }
 
+    @Test fun `no computador, parar larga a parte na hora e continuar refaz so ela`() {
+        val vez = java.util.concurrent.atomic.AtomicInteger()
+        val pensando = java.util.concurrent.CountDownLatch(1)
+        val volta = java.util.concurrent.CountDownLatch(1)
+        Servidor(atende = ollama("""{"name":"m:latest"}""") { p ->
+            // A segunda parte demora: é nela que a pessoa desiste.
+            if (vez.incrementAndGet() == 2) { pensando.countDown(); volta.await() }
+            """{"acontecimentos":[{"fala":${p.falas().first()},"texto":"x"}],"npcs":[],"lugares_e_itens":[],"decisoes":[],"pontas_soltas":[],"fora_do_jogo":[]}"""
+        }).use { s ->
+            val conta = Conta(Provedor.Local, "", s.endereco)
+            fun p() = EmPartes(Funcao.Resumo, Diario(File(pasta, "x.jsonl")), longa, emptyList(), Provedor.Local.porParte)
+            var parar = false
+            var erro: Throwable? = null
+            val envio = kotlin.concurrent.thread { try { p().envia(conta, "m", { !parar }, 1) { _, _ -> } } catch (e: Throwable) { erro = e } }
+            pensando.await()
+            parar = true
+            conta.larga()
+            envio.join(3_000)
+            assertFalse(envio.isAlive, "continuou esperando o modelo")
+            assertEquals(null, erro)
+            assertEquals(1, p().feitas().size)
+            volta.countDown()
+            s.pedidos.clear()
+            p().envia(conta, "m", { true }, 1) { _, _ -> }
+            assertEquals(0, p().faltam())
+            val falas = s.pedidos.filter { it.caminho.endsWith("/chat") }
+            assertEquals((p().feitas().first().ate + 1 until 3000).toList(), falas.flatMap { it.falas() })
+            assertTrue(falas.all { it.pergunta.length < 26_000 }, "partes menores no computador: ${falas.maxOf { it.pergunta.length }}")
+        }
+    }
+
     @Test fun `cada parte conhece o que veio antes`() = Servidor { p ->
         200 to comoOpenAI("""{"acontecimentos":[{"fala":${p.falas().first()},"texto":"Desceram o poço."}],"npcs":[{"fala":${p.falas().first()},"nome":"Tadeu","texto":"Faroleiro."}],"lugares_e_itens":[],"decisoes":[],"pontas_soltas":[{"fala":${p.falas().first()},"texto":"Quem apagou a lanterna?"}],"fora_do_jogo":[]}""")
     }.use { s ->

@@ -63,6 +63,8 @@ class AparelhoComputador : Aparelho {
         }
     }
 
+    override val temOllama = true
+
     override fun microfone(): Microfone = MicrofoneDoComputador()
     override fun saida(): Saida = SaidaDoComputador()
     override fun alerta(titulo: String, texto: String) = Toolkit.getDefaultToolkit().beep()

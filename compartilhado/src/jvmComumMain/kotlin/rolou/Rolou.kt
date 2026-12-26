@@ -50,6 +50,7 @@ import rolou.llm.Chaves
 import rolou.llm.CofreFechado
 import rolou.llm.Envios
 import rolou.llm.Funcao
+import rolou.llm.LOCAL
 import rolou.llm.Provedor
 import rolou.llm.Uso
 import rolou.llm.motivo
@@ -76,6 +77,8 @@ class Rolou(val aparelho: Aparelho, endereco: (Provedor) -> String = Provedor::e
     private val modelos = Modelos(File(aparelho.pasta, "modelos"))
     private val escopo = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val chaves = Chaves(File(aparelho.pasta, "chaves.json"), aparelho::chaveMestra, endereco)
+    /** Quem faz as funções de LLM sem chave: no computador, um modelo que roda nele. */
+    val semChave = if (aparelho.temOllama) listOf(LOCAL) else emptyList()
     val envios = Envios(acervo, chaves, escopo, ::uso, ::glossario)
 
     private val _gravacao = MutableStateFlow<Gravacao?>(null)
@@ -143,7 +146,8 @@ class Rolou(val aparelho: Aparelho, endereco: (Provedor) -> String = Provedor::e
             if (fim.parada == Parada.DiscoCheio) aparelho.alerta("A gravação parou", "O espaço do aparelho acabou. O que foi gravado está salvo.")
         }
         _gravacao.value = null
-        if (fim.segundos > 0 && prontoParaTranscrever()) transcreve(id)
+        // Sem espaço a transcrição não teria onde salvar, e começar apagaria da tela o aviso de por que parou.
+        if (fim.segundos > 0 && fim.parada != Parada.DiscoCheio && prontoParaTranscrever()) transcreve(id)
     }
 
     fun encerraGravacao() { _gravacao.value?.let { g -> escopo.launch { g.gravador.encerra() } } }
@@ -326,7 +330,7 @@ class Rolou(val aparelho: Aparelho, endereco: (Provedor) -> String = Provedor::e
     // Provedores
 
     /** A chave, o modelo e o preço escolhidos para uma função; null se falta escolher ou se a chave foi apagada. */
-    fun uso(f: Funcao, a: Ajustes = ajustes.atuais.value): Pair<Chave, Uso>? = a.usos[f]?.let { u -> chaves.lista.value.find { it.id == u.chave }?.let { it to u } }
+    fun uso(f: Funcao, a: Ajustes = ajustes.atuais.value): Pair<Chave, Uso>? = a.usos[f]?.let { u -> (semChave + chaves.lista.value).find { it.id == u.chave }?.let { it to u } }
 
     /** Pergunta ao provedor se ele aceita a chave e guarda cifrada. Devolve o que há de errado, ou null se guardou. */
     suspend fun cadastra(p: Provedor, apelido: String, segredo: String): String? = withContext(Dispatchers.IO) {
@@ -335,8 +339,8 @@ class Rolou(val aparelho: Aparelho, endereco: (Provedor) -> String = Provedor::e
             chaves.conta(p, segredo).confere()
             true
         } catch (e: IOException) {
-            // O Google responde 400 para chave errada, e os outros, 401.
-            if (e is RespostaRuim && e.codigo in 400..401) return@withContext "O provedor recusou esta chave. Veja se ela é d${p.comArtigo} e se foi copiada inteira."
+            // O Google responde 400 para chave errada, e os outros, 401 ou 403.
+            if (e is RespostaRuim && e.codigo in listOf(400, 401, 403)) return@withContext "O provedor recusou esta chave. Veja se ela é d${p.comArtigo} e se foi copiada inteira."
             false
         }
         // Quem cancelou durante o teste não quer a chave guardada.

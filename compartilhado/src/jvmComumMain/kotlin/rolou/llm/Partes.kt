@@ -51,7 +51,7 @@ internal fun corta(linhas: List<String>, de: Int, limite: Int): List<Int> {
 }
 
 /** O pedido de uma função sobre uma transcrição. O diário guarda cada resposta antes do envio seguinte: se parar, continua dali. */
-internal class EmPartes(private val funcao: Funcao, private val diario: Diario, private val t: Transcricao, private val glossario: List<String>) {
+internal class EmPartes(private val funcao: Funcao, private val diario: Diario, private val t: Transcricao, private val glossario: List<String>, private val porParte: Int = funcao.porParte) {
     private val linhas = linhas(t)
 
     // Diário estragado recomeça do zero: as partes só valem em sequência.
@@ -59,7 +59,7 @@ internal class EmPartes(private val funcao: Funcao, private val diario: Diario, 
     private fun proxima(feitas: List<Feita>) = (feitas.lastOrNull()?.ate ?: -1) + 1
 
     /** Quantas partes faltam, na divisão normal. */
-    fun faltam() = corta(linhas, proxima(feitas()), funcao.porParte).size
+    fun faltam() = corta(linhas, proxima(feitas()), porParte).size
 
     /** Quanto deve custar, em dólar, enviar o que falta. */
     fun custo(u: Uso): Double {
@@ -72,7 +72,7 @@ internal class EmPartes(private val funcao: Funcao, private val diario: Diario, 
 
     /** Anda até o fim, ou até [segue] negar. [andou] recebe a parte que vai agora e o total. */
     fun envia(conta: Conta, modelo: String, segue: () -> Boolean, espera: Long = 1000, andou: (Int, Int) -> Unit) {
-        var limite = funcao.porParte
+        var limite = porParte
         var saida = SAIDA_MAXIMA
         while (segue()) {
             val feitas = feitas()
@@ -85,6 +85,8 @@ internal class EmPartes(private val funcao: Funcao, private val diario: Diario, 
                 val r = insiste(3, espera, segue) { conta.pergunta(modelo, funcao.instrucao, texto(feitas, falas, limite), funcao.esquema, saida) }
                 diario.anota(json.encodeToString(Feita(ate, r)))
             } catch (e: Exception) {
+                // No computador a parte é largada no meio, porque não custou nada.
+                if (!segue() && conta.provedor == Provedor.Local) return
                 // Texto grande demais para o modelo ou resposta cortada: uma parte menor costuma passar.
                 val cabeMenos = e is RespostaInutil || e is RespostaRuim && e.codigo in listOf(400, 413)
                 if (!cabeMenos || falas.length <= MENOR_PARTE) throw e

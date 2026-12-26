@@ -17,8 +17,11 @@ import rolou.dados.json
 /** Uma chave de API guardada. [cifrada] só abre com a chave mestra, que fica no cofre do sistema; [fim] são os 4 últimos caracteres. */
 @Serializable
 data class Chave(val id: String, val provedor: Provedor, val apelido: String, val fim: String, val cifrada: String) {
-    val rotulo get() = "${provedor.nome}, $apelido"
+    val rotulo get() = if (this == LOCAL) provedor.nome else "${provedor.nome}, $apelido"
 }
+
+/** Quem não precisa de chave entra na escolha de provedor do mesmo jeito que as chaves. */
+val LOCAL = Chave("local", Provedor.Local, "", "", "")
 
 /** O cofre do sistema não abriu, ou abriu com outra chave mestra. */
 class CofreFechado(causa: Throwable? = null) : IOException("O cofre de chaves não abriu", causa)
@@ -45,7 +48,7 @@ class Chaves(private val arquivo: File, private val mestra: (cria: Boolean) -> S
     fun apaga(id: String) = troca(_lista.value.filter { it.id != id })
 
     fun conta(p: Provedor, segredo: String) = Conta(p, segredo, endereco(p))
-    fun conta(c: Chave) = conta(c.provedor, abre(c))
+    fun conta(c: Chave) = conta(c.provedor, if (c == LOCAL) "" else abre(c))
 
     private fun abre(c: Chave): String = noCofre {
         val b = Base64.getDecoder().decode(c.cifrada)

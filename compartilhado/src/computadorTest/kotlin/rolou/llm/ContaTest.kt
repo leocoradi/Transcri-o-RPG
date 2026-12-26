@@ -2,10 +2,12 @@ package rolou.llm
 
 import java.net.ServerSocket
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -43,9 +45,46 @@ class ContaTest {
         assertFalse(foi.dados.keys.any { it in listOf("temperature", "top_p", "top_k", "response_format", "store") })
     }
 
+    @Test fun `formato da NVIDIA, com a chave conferida em um pedido de verdade`() = Servidor { p ->
+        // A lista de modelos responde até para quem não tem chave.
+        if (p.caminho.endsWith("/models") || p.cabecalhos["authorization"] == "Bearer segredo-de-teste") 200 to comoOpenAI("```json\n{\"oi\":\"tudo bem\"}\n```") else 401 to ""
+    }.use { s ->
+        assertEquals("tudo bem", s.conta(Provedor.NVIDIA).pergunta().getValue("oi").jsonPrimitive.content)
+        val foi = s.pedidos.single().dados
+        assertEquals("16000", foi.getValue("max_tokens").jsonPrimitive.content)
+        assertNull(foi["max_completion_tokens"])
+        assertEquals("none", foi.getValue("reasoning_effort").jsonPrimitive.content)
+        assertContains(foi.getValue("messages").jsonArray.first().jsonObject.getValue("content").jsonPrimitive.content, "$esquema")
+        assertEquals(401, assertFailsWith<RespostaRuim> { Conta(Provedor.NVIDIA, "chave-errada", s.endereco).confere() }.codigo)
+        s.conta(Provedor.NVIDIA).confere()
+    }
+
+    private val tags = arrayOf("""{"name":"qwen4:latest","size":37000000000}""", """{"name":"disfarce:latest","remote_model":"qwen4","remote_host":"https://ollama.com:11434"}""", """{"name":"copia:cloud"}""")
+
+    @Test fun `modelo do computador, sem chave e com o contexto no pedido`() = Servidor(atende = ollama(*tags) { """{"oi":"tudo bem"}""" }).use { s ->
+        for (nome in listOf("qwen4", "Qwen4:latest")) assertEquals("tudo bem", s.conta(Provedor.Local).pergunta(nome, "instrução", "texto", esquema).getValue("oi").jsonPrimitive.content)
+        val foi = s.pedidos.last()
+        assertEquals("/v1/api/chat", foi.caminho)
+        assertTrue(s.pedidos.none { "authorization" in it.cabecalhos || "segredo" in it.texto })
+        assertEquals(esquema, foi.dados["format"])
+        for (nao in listOf("stream", "think", "truncate")) assertEquals("false", foi.dados.getValue(nao).jsonPrimitive.content, nao)
+        assertEquals("24576", foi.dados.getValue("options").jsonObject.getValue("num_ctx").jsonPrimitive.content)
+        assertContains(foi.dados.getValue("messages").jsonArray.first().jsonObject.getValue("content").jsonPrimitive.content, "$esquema")
+    }
+
+    @Test fun `texto so vai para modelo que esta mesmo no computador`() = Servidor(atende = ollama(*tags) { "{}" }).use { s ->
+        // Sem esta conferência, o Ollama repassa o pedido aos servidores dele.
+        for (nome in listOf("qwen4:cloud", "qwen4:35b-a3b-CLOUD", "copia:cloud", "disfarce", "disfarce:latest", "qwen3.5")) {
+            val e = assertFailsWith<RespostaRuim>(nome) { s.conta(Provedor.Local).pergunta(nome, "instrução", "texto", esquema) }
+            assertContains(motivo(e, Provedor.Local, nome), if (nome.endsWith("cloud", true)) "fora deste computador" else "ollama pull $nome")
+        }
+        assertTrue(s.pedidos.all { it.caminho == "/v1/api/tags" }, "o texto saiu: ${s.pedidos.map { it.caminho }}")
+    }
+
     @Test fun `resposta cortada, recusada ou fora do formato nao passa por boa`() {
         Servidor { 200 to comoOpenAI("""{"oi":"tu""", "length") }.use { assertFailsWith<RespostaInutil> { it.conta(Provedor.OpenAI).pergunta() } }
         Servidor { 200 to comoOpenAI("", "content_filter") }.use { assertFailsWith<Recusa> { it.conta(Provedor.OpenAI).pergunta() } }
+        Servidor { 200 to comoOpenAI("""{"ola":"x"}""") }.use { assertFailsWith<RespostaInutil>("nada do que foi pedido") { it.conta(Provedor.NVIDIA).pergunta() } }
         Servidor { 200 to comoOpenAI("Claro! Aqui vai o resumo") }.use { assertFailsWith<RespostaInutil> { it.conta(Provedor.Groq).pergunta() } }
         Servidor { 200 to """{"choices":[]}""" }.use { assertFailsWith<RespostaInutil> { it.conta(Provedor.Google).pergunta() } }
         Servidor { 200 to "<html>" }.use { assertFailsWith<RespostaInutil> { it.conta(Provedor.OpenAI).pergunta() } }
@@ -89,5 +128,7 @@ class ContaTest {
     @Test fun `servidor fechado e queda de rede`() {
         val porta = ServerSocket(0).use { it.localPort }
         assertFailsWith<java.io.IOException> { Conta(Provedor.OpenAI, "segredo-de-teste", "http://127.0.0.1:$porta/v1").pergunta() }
+        val e = assertFailsWith<java.io.IOException> { Conta(Provedor.Local, "", "http://127.0.0.1:$porta").pergunta() }
+        assertContains(motivo(e, Provedor.Local, "qwen4"), "O Ollama não está aberto")
     }
 }

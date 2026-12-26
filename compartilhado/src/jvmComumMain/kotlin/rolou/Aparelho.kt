@@ -25,6 +25,8 @@ interface Aparelho {
     val fios: Int
     fun microfone(): Microfone
     fun saida(): Saida
+    /** Se dá para usar uma LLM que roda aqui mesmo, pelo Ollama. */
+    val temOllama: Boolean get() = false
     /** Mantém o app vivo enquanto houver trabalho; null quando acaba. */
     fun trabalho(t: Trabalho?)
     /** Aviso que precisa ser notado com a tela apagada. */
