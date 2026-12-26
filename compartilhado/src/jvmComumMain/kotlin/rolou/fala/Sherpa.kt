@@ -29,7 +29,7 @@ class Silero(modelo: File) : DetectorDeVoz, Closeable {
     override fun close() = vad.release()
 }
 
-/** Parakeet v3: três vezes mais rápido que o Whisper, erra mais com eco e não recebe os nomes da campanha. */
+/** Parakeet v3: três vezes mais rápido que o Whisper, erra mais com eco e não recebe os nomes da campanha, que só entram depois, pelo som. */
 class Parakeet(pasta: File, fios: Int) : Reconhecedor, Closeable {
     private val r = OfflineRecognizer(
         null,
@@ -70,10 +70,20 @@ class Parakeet(pasta: File, fios: Int) : Reconhecedor, Closeable {
                 texto.clear()
             }
         }
-        return saida
+        // Janela vazia faz o Transcritor ouvir de novo em pedaços curtos, onde a troca de idioma quase não acontece.
+        return if (som.size > CURTA.last && saida.any { emIngles(it.texto!!) }) emptyList() else saida
     }
 
     override fun close() = r.release()
+}
+
+private val INGLES = "the and you is are was were that this what they have with of in it not but because who when there very think i my for".split(' ').toSet()
+private val PORTUGUES = "que não e é de do da dos das em um uma para com por os as no na eu você ele ela mas se eles elas isso então muito mais como foi era tem ser".split(' ').toSet()
+
+/** No meio de uma janela longa o Parakeet às vezes passa a escrever em inglês o que ouviu em português. */
+internal fun emIngles(frase: String): Boolean {
+    val palavras = frase.lowercase().split(Regex("[^a-zà-ú]+"))
+    return palavras.count { it in INGLES }.let { n -> n >= 2 && n > palavras.count { it in PORTUGUES } }
 }
 
 class SeparaVozes(segmentador: File, voz: File, fios: Int) : Closeable {

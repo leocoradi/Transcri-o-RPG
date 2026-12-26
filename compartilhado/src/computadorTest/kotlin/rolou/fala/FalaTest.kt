@@ -5,6 +5,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import rolou.audio.GravaBlocos
@@ -89,6 +90,11 @@ class FalaTest {
         assertNull(um("para ele, para ele, para ele, para ele que caiu"))
         assertEquals("vai, vai, vai, vai, vai, dezessete", um("vai, vai, vai, vai, vai, dezessete"))
         assertEquals(listOf(null, null, null, "fim"), semRepeticao(List(3) { Trecho(it * 1.0, it + 1.0, "Obrigado.") } + Trecho(3.0, 4.0, "fim")).map { it.texto })
+    }
+
+    @Test fun `percebe quando o modelo passou para o ingles`() {
+        for (f in listOf("Bom, eu tenho a impressão seguinte, you I don't so probably jornalista because", "I'm formation specific for the journalists.", "The estrella who gave a trofé gave the sorriso.")) assertTrue(emIngles(f), f)
+        for (f in listOf("", "Não.", "A gente vai jogar Curse of Strahd.", "Eu li The Lord of the Rings ontem, é muito bom.", "Dungeons and Dragons.", "Me passa o to do dia, for o caso.")) assertFalse(emIngles(f), f)
     }
 
     @Test fun `frase duvidosa vira inaudivel e palavra duvidosa so ela`() {

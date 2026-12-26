@@ -43,8 +43,8 @@ fun TelaAjustes(rolou: Rolou) {
         item {
             Cartao(Modifier.selectableGroup()) {
                 val escolhe = { m: Motor -> rolou.ajusta { it.copy(motor = m) } }
-                Escolher("No aparelho, preciso", a.motor == Motor.Preciso, { escolhe(Motor.Preciso) }, "Acerta mais e usa os nomes do glossário enquanto ouve. Pede cerca de 3 GB de memória livre.")
-                Escolher("No aparelho, rápido", a.motor == Motor.Rapido, { escolhe(Motor.Rapido) }, "Termina antes e gasta menos bateria, com mais palavras erradas.")
+                Escolher("No aparelho, preciso", a.motor == Motor.Preciso, { escolhe(Motor.Preciso) }, "Acerta mais e usa os nomes do glossário enquanto ouve. Pede cerca de 2,3 GB de memória livre.")
+                Escolher("No aparelho, rápido", a.motor == Motor.Rapido, { escolhe(Motor.Rapido) }, "Termina antes e gasta menos bateria, mas erra mais nomes. Pede cerca de 1,5 GB de memória livre.")
                 Escolher("Por API", a.motor == Motor.Api, { escolhe(Motor.Api) }, "O áudio sai do aparelho para o provedor escolhido. As vozes continuam separadas no aparelho.")
                 if (a.motor == Motor.Api) LinhaProvedor(rolou, Funcao.Audio)
                 val baixando = andamento?.takeIf { it.etapa == Etapa.Baixando }

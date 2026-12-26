@@ -63,7 +63,7 @@ class Acervo(raiz: File) {
      */
     private fun recupera(s: Sessao): Sessao = when {
         s.etapa == Etapa.Gravando -> s.copy(etapa = Etapa.Parada, segundos = som(s.id).segundos, aviso = "A gravação parou antes do fim, porque o app foi fechado. O que foi gravado até ali está salvo.").also(::escreve)
-        s.processando -> s.copy(etapa = Etapa.Parada, aviso = "O app foi fechado durante a transcrição. O que foi feito está salvo.").also(::escreve)
+        s.processando -> s.copy(etapa = Etapa.Parada, aviso = "O app foi fechado durante a transcrição. O que foi feito está salvo. Se fechar de novo, o modo rápido, em Ajustes, pede menos memória.").also(::escreve)
         else -> s
     }
 
