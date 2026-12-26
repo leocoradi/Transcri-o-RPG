@@ -195,6 +195,15 @@ class UsoTest {
             aparece("Juntar Mestre com quem?")
             foto("juntar")
             onAllNodesWithText("Bia").let { it[it.fetchSemanticsNodes().size - 1] }.performClick()
+            aparece("Juntar Mestre com Bia?")
+            toca("Manter separadas")
+            assertEquals(5, r.acervo.transcricao("s1")!!.pessoas.size, "desistir não junta")
+            onAllNodesWithText("Juntar com…").onFirst().performClick()
+            aparece("Juntar Mestre com quem?")
+            onAllNodesWithText("Bia").let { it[it.fetchSemanticsNodes().size - 1] }.performClick()
+            aparece("Juntar Mestre com Bia?")
+            foto("juntar-confirma")
+            toca("Juntar")
             espera("quatro pessoas") { r.acervo.transcricao("s1")!!.pessoas.size == 4 }
         }
         val t = r.acervo.transcricao("s1")!!
@@ -219,6 +228,21 @@ class UsoTest {
             aparece("Apagar esta campanha?")
             onAllNodesWithText("Apagar campanha").onFirst().performClick()
             aparece("Nenhuma campanha ainda")
+        }
+    }
+
+    @Test fun `apagar chave pede confirmacao`() {
+        val r = Rolou(AparelhoFalso(pasta))
+        r.chaves.cadastra(Provedor.OpenAI, "Pessoal", "sk-teste-0123456789abcdef4f2a")
+        cena(r, listOf(Tela.Ajustes)) {
+            botao("Apagar chave Pessoal, OpenAI")
+            aparece("Apagar esta chave?")
+            foto("apagar-chave")
+            toca("Manter")
+            assertEquals(1, r.chaves.lista.value.size, "desistir não apaga")
+            botao("Apagar chave Pessoal, OpenAI")
+            toca("Apagar chave")
+            espera("nenhuma chave") { r.chaves.lista.value.isEmpty() }
         }
     }
 

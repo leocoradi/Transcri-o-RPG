@@ -186,7 +186,16 @@ fun LazyListScope.abaPessoas(rolou: Rolou, s: Sessao, t: Transcricao, corrige: (
         if (janela == "nome") FolhaNome("Quem é ${p.rotulo}?", p.nome.orEmpty(), { janela = null }) { corrige(t.renomeia(p.id, it)) }
         if (janela == "junta") Folha("Juntar ${p.rotulo} com quem?", { janela = null }) {
             Detalhe("As falas passam para a pessoa escolhida.")
-            for (outra in t.pessoas) if (outra.id != p.id) Linha({ janela = null; corrige(t.junta(outra.id, p.id)); rolou.recado("Pessoas juntadas.") }) { SeloPessoa(outra.id); Text(outra.rotulo) }
+            for (outra in t.pessoas) if (outra.id != p.id) Linha({ janela = "${outra.id}" }) { SeloPessoa(outra.id); Text(outra.rotulo) }
+        }
+        t.pessoas.find { "${it.id}" == janela }?.let { outra ->
+            Folha("Juntar ${p.rotulo} com ${outra.rotulo}?", { janela = null }) {
+                Text("As falas de ${p.rotulo} passam para ${outra.rotulo}. Para separar de novo, só corrigindo fala por fala.")
+                Escolhas {
+                    Botao("Manter separadas", { janela = null }, tipo = Tipo.Texto)
+                    Botao("Juntar", { janela = null; corrige(t.junta(outra.id, p.id)); rolou.recado("Pessoas juntadas.") })
+                }
+            }
         }
     }
 }

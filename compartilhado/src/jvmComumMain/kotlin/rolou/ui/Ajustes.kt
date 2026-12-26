@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,6 +40,7 @@ fun TelaAjustes(rolou: Rolou) {
     val chaves by rolou.chaves.lista.collectAsState()
     val fechado by rolou.chaves.fechado.collectAsState()
     var cadastrando by rememberSaveable { mutableStateOf(false) }
+    var apagando by rememberSaveable { mutableStateOf<String?>(null) }
     Moldura("Ajustes") {
         item { Secao("Transcrição e vozes") }
         item {
@@ -91,7 +93,7 @@ fun TelaAjustes(rolou: Rolou) {
                 for (c in chaves) Row(horizontalArrangement = Arrangement.spacedBy(Espaco.e3), verticalAlignment = Alignment.CenterVertically) {
                     Icone(Res.drawable.key)
                     Rotulo(c.provedor.nome, "${c.apelido}, •••• ${c.fim}", Modifier.weight(1f))
-                    BotaoIcone(Res.drawable.delete, "Apagar chave ${c.apelido}, ${c.provedor.nome}", { rolou.apagaChave(c.id) })
+                    BotaoIcone(Res.drawable.delete, "Apagar chave ${c.apelido}, ${c.provedor.nome}", { apagando = c.id })
                 }
                 Botao("Cadastrar chave", { cadastrando = true }, tipo = Tipo.Contorno, icone = Res.drawable.add)
             }
@@ -103,4 +105,13 @@ fun TelaAjustes(rolou: Rolou) {
         }
     }
     if (cadastrando) FolhaChave(rolou) { cadastrando = false }
+    chaves.find { it.id == apagando }?.let { c ->
+        Folha("Apagar esta chave?", { apagando = null }) {
+            Text("A chave ${c.apelido}, ${c.provedor.nome}, sai deste aparelho. Ela continua valendo até você apagar também no site do provedor.")
+            Escolhas {
+                Botao("Manter", { apagando = null }, tipo = Tipo.Texto)
+                Botao("Apagar chave", { apagando = null; rolou.apagaChave(c.id) }, tipo = Tipo.Perigo)
+            }
+        }
+    }
 }

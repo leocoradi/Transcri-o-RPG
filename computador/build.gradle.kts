@@ -40,7 +40,7 @@ compose.desktop.application {
         // accessibility: sem ele o leitor de tela do Windows não lê o app, e o app nem abre para quem já usa um com Java.
         modules("java.net.http", "java.naming", "jdk.accessibility", "jdk.localedata", "jdk.security.auth", "jdk.unsupported")
         packageName = "Rolou"
-        packageVersion = "0.2.0"
+        packageVersion = "0.2.1"
         description = "Grava, transcreve e resume sessões de RPG de mesa"
         windows { iconFile = File(icones, "rolou.ico"); menu = true; shortcut = true; upgradeUuid = "0f6e6a1c-6b0e-4f1e-9a53-0c1a4a3f7d52" }
         macOS {
