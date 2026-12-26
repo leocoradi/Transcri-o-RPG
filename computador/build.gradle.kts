@@ -45,6 +45,6 @@ compose.desktop.application {
             bundleID = "app.rolou.computador"
             infoPlist { extraKeysRawXml = "<key>NSMicrophoneUsageDescription</key><string>O Rolou grava o som da mesa.</string>" }
         }
-        linux { iconFile = File(icones, "rolou.png") }
+        linux { iconFile = File(icones, "rolou.png"); menuGroup = "AudioVideo" }
     }
 }

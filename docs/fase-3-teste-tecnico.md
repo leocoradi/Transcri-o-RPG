@@ -126,7 +126,9 @@ Medidos pelo caminho completo do app, sem outra carga, em uma máquina de 4 núc
 | Transcrição, Rápido | 13,9 a 18,7 vezes | 13 a 17 min |
 | Separação das vozes | 10,1 vezes | 24 min |
 
-O processo inteiro chega a 2,3 GB de memória no Preciso e a 1,5 GB no Rápido. O Preciso pedia de 3,0 a 3,2 GB antes de o app desligar a reserva de memória do ONNX Runtime; o texto que sai é o mesmo. Pela conta, um celular com 4 GB de memória precisa do Rápido, e só o teste no celular confirma a partir de quanto o Preciso cabe.
+Esses números usam os quatro núcleos. O app do computador usa metade deles, para a máquina continuar livre: ali, 8 minutos de áudio ficaram prontos em 5 min 6 s no Preciso e em 1 min 49 s no Rápido, com as vozes separadas.
+
+No mesmo teste o app inteiro, com a janela aberta, chegou a 2,5 GB de memória no Preciso e a 1,9 GB no Rápido, e voltou a cerca de 0,5 GB segundos depois de terminar. Pela conta, um celular com 4 GB de memória precisa do Rápido, e só o teste no celular confirma a partir de quanto o Preciso cabe.
 
 ## Aparelho e API lado a lado
 
@@ -135,7 +137,7 @@ O processo inteiro chega a 2,3 GB de memória no Preciso e a 1,5 GB no Rápido. 
 | Acerto | 87% dos fatos inteiros | 84% | sem medida, falta chave |
 | Tempo | 3,1 vezes o tempo do áudio na máquina de teste; no celular, sem medida | 13,9 a 18,7 vezes na máquina de teste; no celular, sem medida | sem medida; depende da internet |
 | Bateria | sem medida, falta celular | sem medida; usa o processador por 4 a 6 vezes menos tempo | sem medida |
-| Memória no pico | 2,3 GB | 1,5 GB | só a separação de vozes |
+| Memória no pico, app do computador | 2,5 GB | 1,9 GB | só a separação de vozes |
 | Download único | 1,1 GB | 0,7 GB | 36 MB, para separar as vozes |
 | Custo de 4 h | nenhum | nenhum | US$ 0,16 (Groq) ou US$ 1,08 (OpenAI) |
 | Áudio sai do aparelho | não | não | sim |

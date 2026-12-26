@@ -38,6 +38,8 @@ Precisa do JDK 21.
 
 O primeiro comando abre o app. O segundo monta o instalador do sistema em que você está (.msi, .dmg ou .deb) em `computador/build/compose/binaries/main`.
 
+As sessões ficam em `%LOCALAPPDATA%\Rolou` no Windows, em `~/Library/Application Support/Rolou` no macOS e em `~/.local/share/rolou` no Linux. Desinstalar o app não apaga essa pasta.
+
 ## Testar
 
 ```sh
