@@ -1,5 +1,6 @@
 package rolou
 
+import ai.onnxruntime.OrtEnvironment
 import com.github.javakeyring.Keyring
 import com.github.javakeyring.PasswordAccessException
 import com.sun.jna.Function
@@ -15,6 +16,8 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
 import kotlin.concurrent.thread
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.bytedeco.javacpp.Loader
+import org.bytedeco.javacpp.presets.javacpp
 import rolou.audio.Bateria
 import rolou.audio.Microfone
 import rolou.audio.Saida
@@ -23,14 +26,17 @@ private enum class Sistema { Windows, Mac, Linux }
 
 private val SISTEMA = System.getProperty("os.name").lowercase().let { if (it.startsWith("win")) Sistema.Windows else if ("mac" in it) Sistema.Mac else Sistema.Linux }
 
-/**
- * O ONNX Runtime manda dados de uso e um identificador do aparelho à Microsoft, salvo se esta variável existir quando ele carrega.
- * O Java não muda as variáveis do próprio processo; a biblioteca C do sistema muda.
- */
-fun semTelemetria() {
+/** Abre o ONNX Runtime. Vem antes de tudo: duas bibliotecas o trazem e, no Windows, a primeira carregada serve às duas; só esta tem tudo. */
+fun abreOnnx() {
+    // Ele manda dados de uso e um identificador do aparelho à Microsoft, salvo se esta variável existir quando carrega.
+    // O Java não muda as variáveis do próprio processo; a biblioteca C do sistema muda.
     val erro = if (SISTEMA == Sistema.Windows) Function.getFunction("ucrtbase", "_putenv_s").invokeInt(arrayOf<Any>("ORT_DISABLE_TELEMETRY", "1"))
     else Function.getFunction("c", "setenv").invokeInt(arrayOf<Any>("ORT_DISABLE_TELEMETRY", "1", 1))
     check(erro == 0) { "Não deu para desligar o envio de dados de uso" }
+    // No Windows ele precisa da msvcp140_1.dll, que só existe em quem instalou o Visual C++. O pacote do ffmpeg traz uma cópia.
+    if (SISTEMA == Sistema.Windows) Loader.load(javacpp::class.java)
+    // A versão do Windows não olha a variável, só este pedido.
+    OrtEnvironment.getEnvironment().setTelemetry(false)
 }
 
 class AparelhoComputador : Aparelho {

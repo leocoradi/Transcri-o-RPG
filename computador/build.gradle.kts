@@ -14,7 +14,6 @@ sourceSets.main { resources.srcDir(icones) }
 dependencies {
     implementation(project(":compartilhado"))
     implementation(compose.desktop.currentOs)
-    implementation(libs.onnxruntime)
 }
 
 // As bibliotecas nativas de fala vão dentro do app instalado, na pasta de recursos dele.

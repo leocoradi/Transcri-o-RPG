@@ -1,6 +1,5 @@
 package rolou.computador
 
-import ai.onnxruntime.OrtEnvironment
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -21,7 +20,7 @@ import rolou.AparelhoComputador
 import rolou.App
 import rolou.Partida
 import rolou.Rolou
-import rolou.semTelemetria
+import rolou.abreOnnx
 import rolou.tema.TemaRolou
 import rolou.ui.Botao
 import rolou.ui.Escolhas
@@ -32,9 +31,7 @@ import rolou.ui.Tipo
 private val ICONE = BitmapPainter(ImageIO.read(Partida::class.java.getResource("/rolou.png")).toComposeImageBitmap())
 
 fun main() {
-    semTelemetria()
-    // Duas bibliotecas trazem o ONNX Runtime; no Windows, a primeira carregada serve às duas, e só esta tem tudo.
-    OrtEnvironment.getEnvironment()
+    abreOnnx()
     val partida = Partida { Rolou(AparelhoComputador()) }
     application {
         var saindo by remember { mutableStateOf(false) }

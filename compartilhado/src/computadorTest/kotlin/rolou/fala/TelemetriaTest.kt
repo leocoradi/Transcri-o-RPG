@@ -1,18 +1,16 @@
 package rolou.fala
 
-import ai.onnxruntime.OrtEnvironment
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import rolou.semTelemetria
+import rolou.abreOnnx
 
-/** Abre o ONNX Runtime na mesma ordem que o app. Precisa de um processo só para isso: a variável vale até ele carregar. */
+/** Processo à parte: o que a função muda só vale se o ONNX Runtime ainda não tiver carregado. */
 internal object AbreOnnx {
     @JvmStatic
     fun main(args: Array<String>) {
-        semTelemetria()
-        OrtEnvironment.getEnvironment()
+        abreOnnx()
     }
 }
 
