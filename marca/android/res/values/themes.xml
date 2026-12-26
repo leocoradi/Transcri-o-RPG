@@ -1,0 +1,8 @@
+<resources>
+    <!-- Exige androidx.core:core-splashscreen. Theme.Rolou é o tema do app, criado com o projeto. -->
+    <style name="Theme.Rolou.Abertura" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/rolou_fundo</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/rolou_abertura</item>
+        <item name="postSplashScreenTheme">@style/Theme.Rolou</item>
+    </style>
+</resources>
