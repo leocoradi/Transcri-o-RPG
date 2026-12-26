@@ -48,7 +48,7 @@ class PorApiTest {
     }
 
     @Test fun `modelo sem tempos recebe pedacos curtos e a certeza de cada palavra`() = Servidor {
-        200 to """{"text":"A ponte cede.","logprobs":[{"token":"A","logprob":-0.1},{"token":" pon","logprob":-0.1},{"token":"te","logprob":-2.5},{"token":" cede","logprob":-0.05},{"token":".","logprob":-0.01}]}"""
+        200 to """{"text":"A ponte cede.","logprobs":[{"token":"A","logprob":-0.1},{"token":" pon","logprob":-0.1},{"token":"te","logprob":-2.5},{"token":" ced","logprob":-0.05},{"token":"e","logprob":-0.05},{"token":".","logprob":-0.01}]}"""
     }.use { s ->
         val r = api(s, Provedor.OpenAI, "gpt-transcribe")
         assertEquals(listOf(Trecho(0.0, 20.0, "A [inaudível] cede.")), r.ouve(som))
@@ -56,6 +56,10 @@ class PorApiTest {
         val (campos, _) = s.pedidos.single().campos()
         assertEquals(listOf("model" to "gpt-transcribe", "response_format" to "json", "languages[]" to "pt", "include[]" to "logprobs", "keywords[]" to "Ormuã", "keywords[]" to "Farol de Sarn"), campos)
     }
+
+    @Test fun `letra acentuada partida entre dois pedacos volta inteira`() = Servidor {
+        200 to """{"text":"Ormuã é","logprobs":[{"token":"Ormu","bytes":[79,114,109,117],"logprob":-0.1},{"token":"\ufffd","bytes":[195],"logprob":-0.1},{"token":"\ufffd","bytes":[163],"logprob":-0.1},{"token":" é","bytes":[32,195,169],"logprob":-0.1}]}"""
+    }.use { s -> assertEquals("Ormuã é", api(s, Provedor.OpenAI, "gpt-transcribe").ouve(som).single().texto) }
 
     @Test fun `silencio, resposta estranha, falha passageira e chave recusada`() {
         Servidor { 200 to """{"text":""}""" }.use { assertEquals(emptyList(), api(it, Provedor.OpenAI, "gpt-transcribe").ouve(som)) }

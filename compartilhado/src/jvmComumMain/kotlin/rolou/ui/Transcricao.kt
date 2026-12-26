@@ -144,7 +144,7 @@ private fun LinhaDaFala(rolou: Rolou, s: Sessao, t: Transcricao, l: Exibida, cor
             Text(p.rotulo, Modifier.weight(1f))
             if (p.id == f.pessoa) Icon(painterResource(Res.drawable.check), "Autor atual")
         }
-        Linha({ muda((t.pessoas.maxOfOrNull { it.id } ?: 0) + 1) }) { Icone(Res.drawable.add, Modifier.size(28.dp)); Text("Outra pessoa") }
+        Linha({ muda(t.proxima) }) { Icone(Res.drawable.add, Modifier.size(28.dp)); Text("Outra pessoa") }
     }
     if (original && f.original != null) Folha("Texto original", { original = false }) {
         Text(f.original)

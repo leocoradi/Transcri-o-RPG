@@ -80,8 +80,9 @@ fun PedidoLlm(rolou: Rolou, s: Sessao, t: Transcricao, f: Funcao, como: Situacao
                 Medida(porcento(andando.fracao.toDouble()))
             }
             Barra(andando.fracao, if (resumo) "Resumo narrativo" else "Revisão da transcrição")
-            Detalhe("Pode apagar a tela. Cada parte que volta fica salva.")
-            Botao("Parar por enquanto", rolou.envios::para, tipo = Tipo.Contorno)
+            var parando by remember { mutableStateOf(false) }
+            Detalhe(if (parando) "Para quando a resposta desta parte chegar, porque ela já foi enviada." else "Pode apagar a tela. Cada parte que volta fica salva.")
+            Botao(if (parando) "Parando" else "Parar por enquanto", { parando = true; rolou.envios.para() }, tipo = Tipo.Contorno, ligado = !parando)
         }
         uso == null -> {
             Text(if (chaves.isEmpty()) "Falta a chave de API de um provedor. Ela fica cifrada neste aparelho." else "Falta escolher o provedor.")
@@ -98,7 +99,7 @@ fun PedidoLlm(rolou: Rolou, s: Sessao, t: Transcricao, f: Funcao, como: Situacao
             Text("${if (comecou) "O resto do texto" else "O texto"} vai para ${uso.first.provedor.comArtigo}, com a chave ${uso.first.apelido}. Custo estimado: ${dolar(como.custo ?: 0.0)}.")
             if (!internet) Recado(Res.drawable.cloud_off, "Sem internet", "O envio espera a conexão voltar.")
             else {
-                if (envio != null) Detalhe("Outro envio está andando. Este começa quando você pedir, depois que ele terminar.")
+                if (envio != null) Detalhe("Outro envio está andando. Espere ele terminar.")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Espaco.e2), verticalArrangement = Arrangement.spacedBy(Espaco.e2)) {
                     Botao(if (comecou) "Continuar" else if (resumo) "Enviar e resumir" else "Enviar e revisar", { rolou.envios.envia(s.id, f, t) }, ligado = envio == null)
                     Botao("Trocar provedor", { trocando = true }, tipo = Tipo.Texto)
@@ -147,8 +148,8 @@ private fun FolhaProvedor(rolou: Rolou, f: Funcao, fecha: () -> Unit) {
         Campo("Modelo", modelo, { modelo = it }, ajuda = "Nome do modelo, como aparece no site do provedor.")
         val numeros = KeyboardOptions(keyboardType = KeyboardType.Decimal)
         val audio = f == Funcao.Audio
-        Campo(if (audio) "US$ por hora de áudio" else "US$ por milhão de tokens enviados", entrada, { entrada = it }, teclado = numeros, erro = if (entrada.preco() == null) "Escreva um número, como 0,27." else null)
-        if (!audio) Campo("US$ por milhão de tokens recebidos", saida, { saida = it }, teclado = numeros, erro = if (saida.preco() == null) "Escreva um número, como 7,50." else null)
+        Campo(if (audio) "Preço" else "Preço de entrada", entrada, { entrada = it }, teclado = numeros, ajuda = if (audio) "US$ por hora de áudio." else "US$ por milhão de tokens enviados.", erro = if (entrada.preco() == null) "Escreva um número, como 0,27." else null)
+        if (!audio) Campo("Preço de saída", saida, { saida = it }, teclado = numeros, ajuda = "US$ por milhão de tokens recebidos.", erro = if (saida.preco() == null) "Escreva um número, como 7,50." else null)
         Detalhe("O preço só entra na conta do custo estimado. Os sugeridos são de dezembro de 2026: confira no site do provedor.")
         Escolhas {
             Botao("Cancelar", fecha, tipo = Tipo.Texto)

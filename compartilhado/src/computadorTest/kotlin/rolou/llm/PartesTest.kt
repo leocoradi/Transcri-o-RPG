@@ -9,8 +9,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonPrimitive
 import rolou.dados.Diario
+import rolou.dados.DiscoRecusou
 import rolou.dados.Fala
 import rolou.dados.Pessoa
 import rolou.dados.Transcricao
@@ -80,6 +82,36 @@ class PartesTest {
             Servidor { p -> if (p.pergunta.length > 20_000) recusa else { aceitas += p.falas(); p.resumo() } }.use { partes().envia(it) }
             assertEquals((0 until 3000).toList(), aceitas, "$recusa")
         }
+    }
+
+    @Test fun `plano com poucos tokens por minuto recebe pedidos que cabem nele`() {
+        val aceitas = mutableListOf<Int>()
+        // Conta como o plano gratuito da Groq pode contar: o que vai mais o espaço reservado para a resposta, até 8 mil.
+        Servidor { p ->
+            val pedidos = p.texto.length / 3.5 + p.dados.getValue("max_completion_tokens").jsonPrimitive.int
+            if (pedidos > 8_000) 413 to "" else { aceitas += p.falas(); p.resumo() }
+        }.use { partes().envia(it) }
+        assertEquals((0 until 3000).toList(), aceitas)
+    }
+
+    @Test fun `diario estragado recomeca em vez de travar`() = Servidor { it.resumo() }.use { s ->
+        File(pasta, "x.jsonl").writeText("isto não é json\n")
+        assertEquals(emptyList(), partes().feitas())
+        partes().envia(s)
+        assertEquals((0 until 3000).toList(), s.pedidos.flatMap { it.falas() })
+    }
+
+    @Test fun `ler o diario enquanto ele cresce nao perde linha`() {
+        val arquivo = File(pasta, "y.jsonl")
+        val linha = "z".repeat(200_000)
+        val escreve = Thread { repeat(40) { Diario(arquivo).anota(linha) } }.apply { start() }
+        while (escreve.isAlive) assertTrue(Diario(arquivo).linhas().all { it.length == linha.length })
+        assertEquals(40, Diario(arquivo).linhas().size)
+    }
+
+    @Test fun `disco cheio nao se passa por queda de rede`() = Servidor { it.resumo() }.use { s ->
+        val e = assertFailsWith<DiscoRecusou> { EmPartes(Funcao.Resumo, Diario(File(pasta, "nao/existe.jsonl")), longa, emptyList()).envia(s) }
+        assertContains(motivo(e, Provedor.OpenAI, "m"), "espaço livre")
     }
 
     @Test fun `erro que nao depende do tamanho para logo`() {

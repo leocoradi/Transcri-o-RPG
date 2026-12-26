@@ -106,6 +106,10 @@ class AcervoTest {
         assertEquals(listOf(1, 1, 1, 1, 3), j.falas.map { it.pessoa })
         assertFalse(j.pessoas.any { it.id == 2 })
         assertEquals(t, t.junta(1, 1))
+        // O número que saiu aponta para quem ficou com as falas, mesmo depois de outra junção, e não é dado a mais ninguém.
+        assertEquals(mapOf(2 to 1), j.viraram)
+        assertEquals(mapOf(2 to 9, 1 to 9), j.corrigeAutor(0, 9).junta(9, 1).viraram)
+        assertEquals(t.pessoas.maxOf { it.id } + 1, t.junta(1, t.pessoas.maxOf { it.id }).proxima)
         assertEquals(2, t.corrigeAutor(4, 2).falas[4].pessoa)
     }
 

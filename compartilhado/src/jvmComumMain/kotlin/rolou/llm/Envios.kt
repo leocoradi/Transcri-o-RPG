@@ -2,6 +2,7 @@ package rolou.llm
 
 import java.io.File
 import java.io.IOException
+import java.net.SocketTimeoutException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import rolou.dados.Acervo
 import rolou.dados.Diario
+import rolou.dados.DiscoRecusou
 import rolou.dados.Transcricao
 import rolou.rede.RespostaRuim
 
@@ -62,7 +64,8 @@ internal fun motivo(e: Exception, p: Provedor, modelo: String): String = when (e
     is CofreFechado -> "Não deu para abrir o cofre de chaves. Cadastre a chave de novo em Ajustes."
     is Recusa -> "O filtro de conteúdo d${p.comArtigo} barrou este trecho. Outro provedor ou modelo pode aceitar."
     is RespostaInutil -> "O modelo $modelo devolveu uma resposta fora do formato. Tente de novo ou troque o modelo."
-    is SemResposta -> "O provedor não respondeu."
+    is SemResposta, is SocketTimeoutException -> "O provedor não respondeu."
+    is DiscoRecusou -> "Não deu para gravar a resposta no aparelho. Veja se há espaço livre."
     is RespostaRuim -> when (e.codigo) {
         401, 403 -> "O provedor recusou a chave. Confira em Ajustes."
         404 -> "O provedor não conhece o modelo $modelo."

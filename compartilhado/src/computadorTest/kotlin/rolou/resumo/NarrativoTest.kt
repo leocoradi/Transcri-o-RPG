@@ -48,6 +48,7 @@ class NarrativoTest {
         val t = Transcricao(listOf(Pessoa(1, "Mestre"), Pessoa(2), Pessoa(12, "Bia")), FALAS)
         assertEquals("Mestre viu Bia e Pessoa 2, mas não a Pessoa 7.", Nota(0, "Pessoa 1 viu Pessoa 12 e Pessoa 2, mas não a Pessoa 7.").dita(t))
         assertEquals("Tadeu: deu a corda para Bia.", Nota(0, "deu a corda para Pessoa 12.", "Tadeu").dita(t))
+        assertEquals("Bia viu Bia.", Nota(0, "Pessoa 2 viu Pessoa 12.").dita(t.junta(12, 2)), "resumo feito antes de juntar")
     }
 
     @Test fun `entra no arquivo exportado com o tempo da fala`() {

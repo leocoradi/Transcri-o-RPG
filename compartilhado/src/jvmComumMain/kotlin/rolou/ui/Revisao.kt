@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -22,8 +23,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import rolou.Rolou
 import rolou.dados.Transcricao
 import rolou.llm.Funcao
@@ -41,13 +41,23 @@ fun TelaRevisao(rolou: Rolou, nav: Navegacao, id: String) {
     val sessoes by rolou.acervo.sessoes.collectAsState()
     val s = sessoes.find { it.id == id }
     if (s == null) { LaunchedEffect(id) { nav.volta() }; return }
-    val lida by produceState<Result<Transcricao>?>(null, id) { value = withContext(Dispatchers.IO) { runCatching { rolou.acervo.transcricao(id) ?: error("sem transcrição") } } }
+    val lida by produceState<Result<Transcricao>?>(null, id) { value = rolou.transcricao(id) }
     val t = lida?.getOrNull()
     val como = t?.let { situacao(rolou, s, it, Funcao.Revisao) }
     val sugeridas = remember(como) { if (t != null && como?.faltam == 0) mudancas(como.feitas, t, rolou.glossario(id)) else null }
     var recusadas by rememberSaveable { mutableStateOf(emptyList<Int>()) }
+    var salvando by remember { mutableStateOf(false) }
+    val escopo = rememberCoroutineScope()
     val termina = { rolou.envios.descarta(id, Funcao.Revisao); nav.volta() }
-    val usa = sugeridas.orEmpty().filter { it.fala !in recusadas }
+    val aceitas = sugeridas.orEmpty().filter { it.fala !in recusadas }
+    val usa: () -> Unit = {
+        salvando = true
+        escopo.launch {
+            // As sugestões só saem do disco depois que o texto novo entrou.
+            if (rolou.corrige(id, t!!.comMudancas(aceitas)).await()) { rolou.recado("Mudanças usadas. O original continua guardado."); termina() }
+            salvando = false
+        }
+    }
 
     Moldura(
         "Revisão da transcrição", nav::volta,
@@ -55,8 +65,8 @@ fun TelaRevisao(rolou: Rolou, nav: Navegacao, id: String) {
             {
                 Rodape {
                     Escolhas {
-                        Botao("Manter original", { termina() }, tipo = Tipo.Contorno)
-                        Botao("Usar ${quantos(usa.size, "mudança", "mudanças")}", { rolou.corrige(id, t!!.comMudancas(usa)); rolou.recado("Mudanças usadas. O original continua guardado."); termina() }, ligado = usa.isNotEmpty())
+                        Botao("Manter original", { termina() }, tipo = Tipo.Contorno, ligado = !salvando)
+                        Botao("Usar ${quantos(aceitas.size, "mudança", "mudanças")}", usa, ligado = aceitas.isNotEmpty() && !salvando)
                     }
                 }
             }

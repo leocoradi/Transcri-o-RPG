@@ -5,6 +5,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.UUID
 import kotlin.math.exp
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
@@ -18,6 +19,7 @@ import rolou.llm.RespostaInutil
 import rolou.rede.insiste
 
 private const val UM_MINUTO = 60_000
+private const val ESPACO = ' '.code.toByte()
 /** O Whisper aceita 224 tokens de contexto; os nomes que passarem daqui ainda têm a correção por som. */
 private const val LETRAS_DE_NOMES = 500
 
@@ -60,13 +62,15 @@ internal class PorApi(private val conta: Conta, private val modelo: String, priv
     private fun inteira(r: JsonObject, segundos: Double): Trecho? {
         val texto = r.getValue("text").jsonPrimitive.content.trim()
         if (texto.isEmpty()) return null
-        val pedacos = r["logprobs"]?.jsonArray?.map { it.jsonObject }.orEmpty().map { it.getValue("token").jsonPrimitive.content to exp(it.getValue("logprob").jsonPrimitive.double) }
-        val palavras = mutableListOf<Palavra>()
-        for ((t, certeza) in pedacos) {
-            if (palavras.isEmpty() || t.startsWith(" ")) palavras += Palavra(t.trim(), certeza)
-            else palavras[palavras.lastIndex] = palavras.last().let { Palavra(it.texto + t, minOf(it.certeza, certeza)) }
+        // Junta em bytes: um pedaço pode terminar no meio de uma letra acentuada.
+        val palavras = mutableListOf<Pair<ByteArray, Double>>()
+        for (p in r["logprobs"]?.jsonArray.orEmpty().map { it.jsonObject }) {
+            val bytes = (p["bytes"] as? JsonArray)?.map { it.jsonPrimitive.double.toInt().toByte() }?.toByteArray() ?: p.getValue("token").jsonPrimitive.content.toByteArray()
+            val certeza = exp(p.getValue("logprob").jsonPrimitive.double)
+            if (palavras.isEmpty() || bytes.firstOrNull() == ESPACO) palavras += bytes to certeza
+            else palavras[palavras.lastIndex] = palavras.last().let { (antes, c) -> antes + bytes to minOf(c, certeza) }
         }
-        return Trecho(0.0, segundos, if (palavras.isEmpty()) texto else comDuvida(palavras))
+        return Trecho(0.0, segundos, if (palavras.isEmpty()) texto else comDuvida(palavras.map { (b, c) -> Palavra(b.decodeToString().trim(), c) }))
     }
 }
 

@@ -50,15 +50,15 @@ class Conta(val provedor: Provedor, private val segredo: String, private val end
     internal fun envia(caminho: String, corpo: ByteArray, tipo: String = "application/json", semResposta: Int) = pede(endereco + caminho, cabecalhos, corpo, tipo, semResposta)
 
     /** Uma pergunta com resposta em JSON, no formato de [esquema]. */
-    fun pergunta(modelo: String, instrucao: String, texto: String, esquema: JsonObject): JsonObject {
+    fun pergunta(modelo: String, instrucao: String, texto: String, esquema: JsonObject, saida: Int = SAIDA_MAXIMA): JsonObject {
         val corpo = buildJsonObject {
             put("model", modelo)
             if (eAnthropic) {
-                put("max_tokens", SAIDA_MAXIMA)
+                put("max_tokens", saida)
                 put("system", instrucao)
                 putJsonObject("output_config") { putJsonObject("format") { put("type", "json_schema"); put("schema", esquema) } }
             } else {
-                put("max_completion_tokens", SAIDA_MAXIMA)
+                put("max_completion_tokens", saida)
                 // Sem isto, a OpenAI pode guardar a conversa no painel dela, conforme o ajuste da conta da pessoa.
                 if (provedor == Provedor.OpenAI) put("store", false)
                 putJsonObject("response_format") { put("type", "json_schema"); putJsonObject("json_schema") { put("name", "resposta"); put("strict", true); put("schema", esquema) } }
@@ -93,7 +93,7 @@ class Conta(val provedor: Provedor, private val segredo: String, private val end
     }
 }
 
-private const val SAIDA_MAXIMA = 16_000
+internal const val SAIDA_MAXIMA = 16_000
 private const val CINCO_MINUTOS = 300_000
 
 /** Objeto JSON com estes campos, todos obrigatórios: é o que os provedores aceitam no modo estrito. */

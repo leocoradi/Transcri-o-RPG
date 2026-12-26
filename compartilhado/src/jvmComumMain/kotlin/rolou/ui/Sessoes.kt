@@ -77,7 +77,7 @@ fun TelaSessoes(rolou: Rolou, nav: Navegacao) {
         val grupos = sessoes.groupBy { s -> campanhas.find { it.id == s.campanha } }
         for ((campanha, dela) in grupos.entries.sortedBy { it.key == null }) {
             item(campanha?.id ?: "sem") { Secao(campanha?.nome ?: "Sem campanha") }
-            items(dela, { it.id }) { s -> CartaoSessao(s, andamento.takeIf { it?.sessao == s.id }, nav.topo == Tela.Sessao(s.id)) { nav.mostra(if (s.etapa == Etapa.Gravando) Tela.Gravando else Tela.Sessao(s.id)) } }
+            items(dela, { it.id }) { s -> CartaoSessao(s, andamento.takeIf { it?.sessao == s.id }, Tela.Sessao(s.id) in nav.pilha) { nav.mostra(if (s.etapa == Etapa.Gravando) Tela.Gravando else Tela.Sessao(s.id)) } }
         }
     }
 }

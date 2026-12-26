@@ -3,10 +3,13 @@ package rolou
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -85,6 +88,8 @@ class Rolou(val aparelho: Aparelho, endereco: (Provedor) -> String = Provedor::e
     /** Frases curtas que a tela mostra uma vez. */
     val recados: SharedFlow<String> = _recados.asSharedFlow()
 
+    // Um por vez, na ordem dos toques: uma correção não cobre a seguinte, e quem lê já vê a última.
+    private val textos = Dispatchers.IO.limitedParallelism(1)
     private val fila = Channel<Unit>(Channel.CONFLATED)
     @Volatile private var naVez: String? = null
     @Volatile private var parar = false
@@ -273,6 +278,8 @@ class Rolou(val aparelho: Aparelho, endereco: (Provedor) -> String = Provedor::e
             }
             if (segue()) {
                 val t = p.monta(glossario(id))
+                // Resposta de LLM sobre uma transcrição anterior apontaria para as falas erradas.
+                for (f in Funcao.entries) envios.descarta(id, f)
                 acervo.salva(id, t)
                 acervo.muda(id) { it.copy(etapa = Etapa.Pronta, pessoas = t.pessoas.size, aviso = null) }
                 p.limpa()
@@ -298,16 +305,12 @@ class Rolou(val aparelho: Aparelho, endereco: (Provedor) -> String = Provedor::e
         modelos.baixa(quais, segue) { falta -> andou(quais.sumOf { it.bytes } - falta.toDouble()) }
     }
 
-    /** Correção feita à mão: nome, autoria ou junção de pessoas. */
-    fun corrige(id: String, t: Transcricao) {
-        escopo.launch {
-            try {
-                acervo.salva(id, t)
-                acervo.muda(id) { it.copy(pessoas = t.pessoas.size) }
-            } catch (e: IOException) {
-                recado("Não deu para salvar a correção. Veja se há espaço livre.")
-            }
-        }
+    /** O que está em disco, com as correções que ainda estavam a caminho. */
+    suspend fun transcricao(id: String): Result<Transcricao> = withContext(textos) { runCatching { acervo.transcricao(id) ?: error("sem transcrição") } }
+
+    /** Guarda uma correção: nome, autoria, junção de pessoas ou texto revisado. Dá false se o disco recusar. */
+    fun corrige(id: String, t: Transcricao): Deferred<Boolean> = escopo.async(textos) {
+        guarda { acervo.salva(id, t); acervo.muda(id) { it.copy(pessoas = t.pessoas.size) } }
     }
 
     /** Escreve algo pequeno que a tela pediu. Se o disco recusar, avisa e devolve false. */
@@ -334,6 +337,8 @@ class Rolou(val aparelho: Aparelho, endereco: (Provedor) -> String = Provedor::e
             if (e is RespostaRuim && e.codigo in 400..401) return@withContext "O provedor recusou esta chave. Veja se ela é d${p.comArtigo} e se foi copiada inteira."
             false
         }
+        // Quem cancelou durante o teste não quer a chave guardada.
+        ensureActive()
         try {
             val c = chaves.cadastra(p, apelido, segredo)
             // Função que ainda não tem provedor passa a usar este, com o modelo sugerido.

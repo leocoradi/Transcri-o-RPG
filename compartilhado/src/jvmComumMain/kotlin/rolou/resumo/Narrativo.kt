@@ -86,4 +86,4 @@ private val PESSOA = Regex("""\bPessoa (\d+)\b""")
 
 /** A LLM só conhece Pessoa 1, Pessoa 2. O nome dado na mesa entra aqui, na hora de mostrar. */
 fun Nota.dita(t: Transcricao): String =
-    PESSOA.replace(listOfNotNull(nome, texto).joinToString(": ")) { m -> t.pessoas.find { it.id == m.groupValues[1].toIntOrNull() }?.rotulo ?: m.value }
+    PESSOA.replace(listOfNotNull(nome, texto).joinToString(": ")) { m -> m.groupValues[1].toIntOrNull().let { n -> t.pessoas.find { it.id == (t.viraram[n] ?: n) } }?.rotulo ?: m.value }

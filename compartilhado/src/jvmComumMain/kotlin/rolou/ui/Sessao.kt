@@ -26,8 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.DrawableResource
 import rolou.Andamento
 import rolou.Rolou
@@ -75,10 +73,10 @@ fun TelaSessao(rolou: Rolou, nav: Navegacao, id: String) {
     // null enquanto lê o disco; falha quando o arquivo não abre.
     var lida by remember(id) { mutableStateOf<Result<Transcricao>?>(null) }
     LaunchedEffect(id, s.etapa) {
-        if (s.etapa == Etapa.Pronta) lida = withContext(Dispatchers.IO) { runCatching { rolou.acervo.transcricao(id) ?: error("sem transcrição") } }
+        if (s.etapa == Etapa.Pronta) lida = rolou.transcricao(id)
     }
     val t = lida?.getOrNull()?.takeIf { s.etapa == Etapa.Pronta }
-    val corrige = { nova: Transcricao -> lida = Result.success(nova); rolou.corrige(id, nova) }
+    val corrige: (Transcricao) -> Unit = { nova -> lida = Result.success(nova); rolou.corrige(id, nova) }
     val listas = List(3) { rememberLazyListState() }
 
     Moldura(
@@ -199,7 +197,11 @@ private fun LazyListScope.processando(rolou: Rolou, s: Sessao, a: Andamento?) {
             Passo(Res.drawable.article, "Resumo básico", "Sai no fim, sem LLM")
         }
     }
-    item { Botao("Parar por enquanto", { rolou.paraTranscricao(s.id) }, Modifier.fillMaxWidth(), Tipo.Contorno) }
+    item {
+        // Para no fim do trecho que está no meio, o que leva alguns segundos.
+        var parando by remember(s.etapa) { mutableStateOf(false) }
+        Botao(if (parando) "Parando" else "Parar por enquanto", { parando = true; rolou.paraTranscricao(s.id) }, Modifier.fillMaxWidth(), Tipo.Contorno, ligado = !parando)
+    }
 }
 
 @Composable

@@ -25,6 +25,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import rolou.Rolou
 import rolou.dados.Etapa
+import rolou.dados.Motor
+import rolou.llm.Provedor
+import rolou.llm.Servidor
+import rolou.llm.comoOpenAI
 
 /** O caminho de quem usa: toca nos botões da tela e confere o que ficou guardado em disco. */
 @OptIn(ExperimentalTestApi::class)
@@ -167,6 +171,96 @@ class UsoTest {
         assertFalse(dela.exists())
         assertNull(r.acervo.pasta("x").parentFile.listFiles()!!.find { it.name.startsWith("s1") })
         assertTrue(r.acervo.pasta("s2").exists() && r.acervo.pasta("s3").exists(), "as outras ficam")
+    }
+
+    @Test fun `liga a LLM, cadastra a chave, resume, revisa e volta uma fala ao original`() {
+        val segredo = "sk-teste-0123456789abcdef4f2a"
+        var fora = true
+        val s = Servidor { p ->
+            when {
+                segredo !in p.cabecalhos.getValue("authorization") -> 401 to ""
+                p.caminho.endsWith("/models") -> 200 to "{}"
+                fora -> 404 to ""
+                "mudancas" in p.texto -> 200 to comoOpenAI("""{"mudancas":[{"fala":1,"texto":"Se a ponte caiu, a gente desce pelo Poço de Ormuã."},{"fala":2,"texto":"Não tem corda. [inaudível] e eu vou na frente."},{"fala":6,"texto":"Eu desço! Dezessete."}]}""")
+                else -> 200 to comoOpenAI(RESUMO_DE_TESTE)
+            }
+        }
+        val r = comSessoes(pasta) { s.endereco }
+        s.use {
+            cena(r, listOf(Tela.Sessoes, Tela.Sessao("s1"))) {
+                aparece("A ponte cede")
+                toca("Resumo")
+                toca("Ligar o resumo narrativo")
+                aparece("Falta a chave de API")
+                toca("Cadastrar chave")
+                aparece("Fica cifrada neste aparelho")
+                onNodeWithText("Salvar chave").assertIsNotEnabled()
+                val campo = hasText("Chave de API") and hasSetTextAction()
+                onNode(campo).performTextInput("sk-outra-0123456789abcdef0000")
+                toca("Salvar chave")
+                aparece("O provedor recusou esta chave")
+                assertEquals(emptyList(), r.chaves.lista.value)
+                onNode(campo).performTextClearance()
+                onNode(campo).performTextInput(segredo)
+                toca("Salvar chave")
+                aparece("com a chave Pessoal. Custo estimado: US$")
+                assertTrue(s.pedidos.all { it.caminho.endsWith("/models") }, "nada do texto saiu antes de a pessoa mandar")
+
+                toca("Enviar e resumir")
+                aparece("O provedor não conhece o modelo gpt-6.2-sol.")
+                fora = false
+                toca("Continuar")
+                aparece("A ponte cedeu e o grupo perdeu a passagem.")
+
+                botao("Mais opções")
+                aparece("Trocar campanha")
+                toca("Revisar com LLM")
+                aparece("Você vê cada mudança antes de aceitar")
+                toca("Ligar a revisão")
+                aparece("Enviar e revisar")
+                toca("Enviar e revisar")
+                // A segunda sugestão trocava "não vou" por "vou": o app nem mostra.
+                aparece("sugeriu 2 mudanças")
+                onAllNodesWithText("Usar esta mudança")[1].performClick()
+                toca("Usar 1 mudança")
+                aparece("Mudanças usadas. O original continua guardado.")
+                toca("Transcrição")
+                aparece("Se a ponte caiu, a gente desce pelo Poço de Ormuã.")
+            }
+            val t = r.acervo.transcricao("s1")!!
+            assertEquals(FALAS.map { it.texto }.toMutableList().also { it[1] = "Se a ponte caiu, a gente desce pelo Poço de Ormuã." }, t.falas.map { it.texto })
+            assertEquals(FALAS[1].texto, t.falas[1].original)
+            assertFalse(java.io.File(r.acervo.pasta("s1"), "revisao.jsonl").exists())
+            assertTrue(pasta.walk().filter { it.isFile }.none { segredo in it.readText(Charsets.ISO_8859_1) }, "a chave aberta foi para o disco")
+            assertTrue(s.pedidos.none { "Mestre" in it.texto }, "nome dado na mesa saiu do aparelho")
+
+            cena(r, listOf(Tela.Sessoes, Tela.Sessao("s1"))) {
+                aparece("A ponte cede")
+                botao("Fala revisada. Ver o texto original")
+                aparece("Voltar ao original")
+                toca("Voltar ao original")
+                espera("texto original") { r.acervo.transcricao("s1")!!.falas == FALAS }
+                toca("Resumo")
+                aparece("A ponte cedeu e o grupo perdeu a passagem.")
+            }
+        }
+    }
+
+    @Test fun `por API, o audio so sai quando a pessoa manda`() {
+        val s = Servidor { 200 to "{}" }
+        val r = comSessoes(pasta) { s.endereco }
+        s.use {
+            kotlinx.coroutines.runBlocking { assertNull(r.cadastra(Provedor.OpenAI, "Pessoal", "sk-teste-0123456789abcdef4f2a")) }
+            r.ajusta { it.copy(motor = Motor.Api) }
+            cena(r, listOf(Tela.Sessoes, Tela.Sessao("s3"))) {
+                aparece("O áudio vai para a OpenAI, com a chave Pessoal. São 1 min, 2 MB.")
+                onNodeWithText("Enviar e transcrever").assertIsEnabled()
+                (r.aparelho as AparelhoFalso).internet.value = false
+                aparece("O envio espera a conexão voltar.")
+                onNodeWithText("Enviar e transcrever").assertIsNotEnabled()
+            }
+            assertEquals(listOf("/v1/models"), s.pedidos.map { it.caminho })
+        }
     }
 
     @Test fun `tocar na fala ouve dali, e durante a gravacao so avisa`() {

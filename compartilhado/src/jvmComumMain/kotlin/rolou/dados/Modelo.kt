@@ -37,9 +37,15 @@ data class Pessoa(val id: Int, val nome: String? = null) { val rotulo get() = no
 @Serializable
 data class Fala(val ini: Double, val fim: Double, val texto: String?, val pessoa: Int? = null, val original: String? = null)
 
+/** [viraram] diz quem ficou com as falas de um número que saiu da lista: um resumo já feito ainda cita o número antigo. */
 @Serializable
-data class Transcricao(val pessoas: List<Pessoa> = emptyList(), val falas: List<Fala> = emptyList()) {
+data class Transcricao(val pessoas: List<Pessoa> = emptyList(), val falas: List<Fala> = emptyList(), val viraram: Map<Int, Int> = emptyMap()) {
     fun rotulo(pessoa: Int?) = pessoas.find { it.id == pessoa }?.rotulo ?: "Voz não identificada"
+
+    /** O número de uma pessoa nova. Número já usado não volta. */
+    val proxima get() = ((pessoas.map { it.id } + viraram.keys).maxOrNull() ?: 0) + 1
+
+    private fun Map<Int, Int>.vira(some: Int, fica: Int) = mapValues { if (it.value == some) fica else it.value } + (some to fica)
 
     fun renomeia(pessoa: Int, nome: String) =
         copy(pessoas = pessoas.map { if (it.id == pessoa) it.copy(nome = nome.trim().ifEmpty { null }) else it })
@@ -51,6 +57,7 @@ data class Transcricao(val pessoas: List<Pessoa> = emptyList(), val falas: List<
         return copy(
             pessoas = pessoas.filter { it.id != some }.map { if (it.id == fica) it.copy(nome = nome) else it },
             falas = falas.map { if (it.pessoa == some) it.copy(pessoa = fica) else it },
+            viraram = viraram.vira(some, fica),
         )
     }
 
@@ -58,7 +65,8 @@ data class Transcricao(val pessoas: List<Pessoa> = emptyList(), val falas: List<
     fun corrigeAutor(indice: Int, pessoa: Int): Transcricao {
         val novas = falas.mapIndexed { i, f -> if (i == indice) f.copy(pessoa = pessoa) else f }
         val com = novas.mapNotNull { it.pessoa }.toSet()
-        return Transcricao((pessoas + listOf(Pessoa(pessoa)).filter { n -> pessoas.none { it.id == n.id } }).filter { it.id in com }, novas)
+        val (ficam, somem) = (pessoas + listOf(Pessoa(pessoa)).filter { n -> pessoas.none { it.id == n.id } }).partition { it.id in com }
+        return Transcricao(ficam, novas, somem.fold(viraram) { v, p -> v.vira(p.id, pessoa) })
     }
 
     /** A fala que estava no ar, ou tinha acabado de acontecer, em um ponto do áudio. */
