@@ -153,7 +153,7 @@ table{border-collapse:collapse;width:100%;font-size:15px;line-height:22px}th,td{
 <li>Vermelho é erro e exclusão. O botão de gravar é âmbar para não ser confundido com um deles.</li>
 </ul>
 <div class="scroll"><table id="cores"><thead><tr><th>Token</th><th>Claro</th><th>Escuro</th><th>Contraste, claro e escuro</th><th>Uso</th></tr></thead><tbody></tbody></table></div>
-<p class="leg">Sem outra indicação, o contraste é contra o fundo da tela. Texto precisa de 4,5:1 e forma precisa de 3:1 (WCAG AA). Os demais papéis do Material 3 estão em <code>compose/Cores.kt</code>. O app não usa as cores do papel de parede, porque elas quebrariam essas contas.</p>
+<p class="leg">Sem outra indicação, o contraste é contra o fundo da tela. Texto precisa de 4,5:1 e forma precisa de 3:1 (WCAG AA). Os demais papéis do Material 3 estão em <code>Cores.kt</code>. O app não usa as cores do papel de parede, porque elas quebrariam essas contas.</p>
 <h3>Pessoas</h3>
 <p>Oito cores, na ordem em que as vozes aparecem. A cor sempre vem com o número ou o nome. Da nona pessoa em diante as cores se repetem e o número distingue.</p>
 <div class="par"><div class="pn" id="pessoas"></div></div>
@@ -308,13 +308,13 @@ table{border-collapse:collapse;width:100%;font-size:15px;line-height:22px}th,td{
 
 <section id="arquivos">
 <h2>Arquivos</h2>
-<div class="scroll"><table><thead><tr><th>Pasta, dentro de <code>marca/</code></th><th>Conteúdo</th></tr></thead><tbody>
-<tr><td><code>logo/</code></td><td>SVG do logo e do símbolo, em cores, negativo, uma cor e corte pequeno. O nome já está em curvas.</td></tr>
-<tr><td><code>android/res/</code></td><td>Ícone adaptativo com camada monocromática, ícone de notificação, abertura e cores.</td></tr>
-<tr><td><code>computador/</code></td><td>Ícones para Windows, macOS e Linux.</td></tr>
-<tr><td><code>compose/</code></td><td>Tema em Kotlin para Android e computador: cores, tipografia, medidas e formas. Pede material3 1.9 ou mais novo, e a fonte nos recursos do Compose, no pacote <code>rolou.recursos</code>.</td></tr>
-<tr><td><code>fontes/</code></td><td>Archivo variável e o texto da licença.</td></tr>
-<tr><td><code>verificar.py</code></td><td>Confere contraste, daltonismo e se este manual usa as mesmas cores do código.</td></tr>
+<div class="scroll"><table><thead><tr><th>Pasta</th><th>Conteúdo</th></tr></thead><tbody>
+<tr><td><code>marca/logo/</code></td><td>SVG do logo e do símbolo, em cores, negativo, uma cor e corte pequeno. O nome já está em curvas.</td></tr>
+<tr><td><code>android/src/main/res/</code></td><td>Ícone adaptativo com camada monocromática, ícone de notificação, abertura e cores.</td></tr>
+<tr><td><code>marca/computador/</code></td><td>Ícones para Windows, macOS e Linux.</td></tr>
+<tr><td><code>compartilhado/src/commonMain/kotlin/rolou/tema/</code></td><td>Tema em Kotlin para Android e computador: cores, tipografia, medidas e formas.</td></tr>
+<tr><td><code>marca/fontes/</code></td><td>Archivo variável e o texto da licença.</td></tr>
+<tr><td><code>marca/verificar.py</code></td><td>Confere contraste, daltonismo e se este manual usa as mesmas cores do código.</td></tr>
 </tbody></table></div>
 </section>
 </main>

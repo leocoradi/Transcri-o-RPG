@@ -3,7 +3,7 @@ Uso: python3 marca/verificar.py"""
 import math, pathlib, re
 
 AQUI = pathlib.Path(__file__).parent
-KT = (AQUI / "compose/Cores.kt").read_text(encoding="utf-8")
+KT = (AQUI.parent / "compartilhado/src/commonMain/kotlin/rolou/tema/Cores.kt").read_text(encoding="utf-8")
 HEX = r"Color\(0xFF([0-9A-F]{6})\)"
 
 def bloco(nome):

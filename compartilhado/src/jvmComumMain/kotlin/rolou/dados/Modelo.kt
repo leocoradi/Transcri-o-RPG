@@ -1,0 +1,67 @@
+package rolou.dados
+
+import java.util.UUID
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class Campanha(val id: String = UUID.randomUUID().toString(), val nome: String, val glossario: List<String> = emptyList())
+
+enum class Etapa { Gravando, Fila, Transcrevendo, Vozes, Pronta }
+
+@Serializable
+data class Sessao(
+    val id: String = UUID.randomUUID().toString(),
+    val campanha: String,
+    val nome: String,
+    /** Milissegundos desde 1970, em UTC; a tela mostra no fuso do aparelho. */
+    val inicio: Long,
+    val segundos: Double = 0.0,
+    val etapa: Etapa = Etapa.Gravando,
+    /** Segundos marcados durante a gravação ou a escuta. */
+    val marcas: List<Double> = emptyList(),
+    /** O que deu errado na última tentativa, já em português para a tela. */
+    val erro: String? = null,
+)
+
+@Serializable
+data class Pessoa(val id: Int, val nome: String? = null) { val rotulo get() = nome ?: "Pessoa $id" }
+
+/** Texto null é [inaudível]. [original] guarda o que o transcritor escreveu antes de uma revisão aceita. */
+@Serializable
+data class Fala(val ini: Double, val fim: Double, val texto: String?, val pessoa: Int? = null, val original: String? = null)
+
+@Serializable
+data class Transcricao(val pessoas: List<Pessoa> = emptyList(), val falas: List<Fala> = emptyList()) {
+    fun rotulo(pessoa: Int?) = pessoas.find { it.id == pessoa }?.rotulo ?: "Voz não identificada"
+
+    fun renomeia(pessoa: Int, nome: String) =
+        copy(pessoas = pessoas.map { if (it.id == pessoa) it.copy(nome = nome.trim().ifEmpty { null }) else it })
+
+    /** Tudo que era de [some] passa para [fica]. */
+    fun junta(fica: Int, some: Int): Transcricao {
+        if (fica == some) return this
+        val nome = pessoas.find { it.id == fica }?.nome ?: pessoas.find { it.id == some }?.nome
+        return copy(
+            pessoas = pessoas.filter { it.id != some }.map { if (it.id == fica) it.copy(nome = nome) else it },
+            falas = falas.map { if (it.pessoa == some) it.copy(pessoa = fica) else it },
+        )
+    }
+
+    fun corrigeAutor(indice: Int, pessoa: Int) = copy(falas = falas.mapIndexed { i, f -> if (i == indice) f.copy(pessoa = pessoa) else f })
+
+    fun segundosPorPessoa(): Map<Int?, Double> = falas.groupBy { it.pessoa }.mapValues { (_, f) -> f.sumOf { it.fim - it.ini } }
+
+    /** De 5 a 10 s da pessoa falando sem parar, para reconhecer a voz; null se ela não falou tudo isso de uma vez. */
+    fun amostra(pessoa: Int): ClosedFloatingPointRange<Double>? {
+        var melhor: ClosedFloatingPointRange<Double>? = null
+        var ini = 0.0
+        var fim = -1.0
+        for (f in falas) {
+            if (f.pessoa != pessoa) { fim = -1.0; continue }
+            if (fim < 0 || f.ini - fim > 0.6) ini = f.ini
+            fim = f.fim
+            if (melhor == null || fim - ini > melhor.endInclusive - melhor.start) melhor = ini..fim
+        }
+        return melhor?.takeIf { it.endInclusive - it.start >= 5 }?.let { it.start..minOf(it.endInclusive, it.start + 10) }
+    }
+}

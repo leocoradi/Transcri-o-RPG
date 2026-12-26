@@ -1,0 +1,128 @@
+package rolou.fala
+
+import java.io.File
+import kotlin.io.path.createTempDirectory
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import rolou.audio.GravaBlocos
+import rolou.audio.Som
+import rolou.audio.TAXA
+
+class FalaTest {
+    private val pasta = createTempDirectory("rolou").toFile()
+
+    @AfterTest fun limpa() { pasta.deleteRecursively() }
+
+    private var sons = 0
+    private fun som(segundos: Int, volume: (Int) -> Int = { 1000 }): Som {
+        val p = File(pasta, "som${++sons}")
+        GravaBlocos(p).use { g -> g.escreve(ShortArray(segundos * TAXA) { (if (it % 2 == 0) 1 else -1).times(volume(it)).toShort() }) }
+        return Som(p)
+    }
+
+    private val sempreVoz = DetectorDeVoz { FloatArray(it.size / QUADRO) { 1f } }
+
+    @Test fun `janelas cobrem tudo, em ordem e sem repetir`() {
+        val s = som(100)
+        val tamanhos = mutableListOf<Double>()
+        val t = Transcritor(s, { x -> tamanhos += x.size / 16000.0; listOf(Trecho(0.0, x.size / 16000.0, "fala ${tamanhos.size}")) }, sempreVoz)
+        val tudo = mutableListOf<Trecho>()
+        var pos = 0L
+        while (pos < s.amostras) t.janela(pos).let { tudo += it.trechos; pos = it.proxima }
+        assertEquals(100.0, tamanhos.sum(), 0.01)
+        assertTrue(tamanhos.all { it <= 29.0 })
+        for ((a, b) in tudo.zipWithNext()) assertEquals(a.fim, b.ini, 0.01)
+        assertEquals(tamanhos.indices.map { "fala ${it + 1}" }, tudo.map { it.texto })
+    }
+
+    @Test fun `corta no silencio`() {
+        val s = som(40) { if (it in 22 * TAXA until 23 * TAXA) 0 else 1000 }
+        assertEquals(22.5, Transcritor(s, { emptyList() }, sempreVoz).janela(0).proxima / 16000.0, 0.5)
+    }
+
+    @Test fun `so musica nao vai para o modelo`() {
+        val t = Transcritor(som(25), { error("não devia ouvir") }, { FloatArray(it.size / QUADRO) })
+        assertEquals(emptyList(), t.janela(0).trechos)
+    }
+
+    @Test fun `volta para onde o modelo parou`() {
+        val j = Transcritor(som(25), { listOf(Trecho(0.0, 9.0, "só o começo")) }, sempreVoz).janela(0)
+        assertEquals(9.0, j.proxima / 16000.0, 0.01)
+        assertEquals(1, j.trechos.size)
+    }
+
+    @Test fun `voz sem texto vira inaudivel`() {
+        val j = Transcritor(som(20), { listOf(Trecho(0.0, 5.0, "oi"), Trecho(10.0, 20.0, "tchau")) }, sempreVoz).janela(0)
+        val vazio = j.trechos.single { it.texto == null }
+        assertTrue(vazio.ini in 5.0..6.0 && vazio.fim in 9.0..10.0)
+        val nada = Transcritor(som(10), { emptyList() }, sempreVoz).janela(0)
+        assertNull(nada.trechos.single().texto)
+        assertEquals(10L * TAXA, nada.proxima)
+    }
+
+    @Test fun `laco do modelo vira inaudivel e gagueira nao`() {
+        fun um(t: String) = semRepeticao(listOf(Trecho(0.0, 1.0, t))).single().texto
+        assertNull(um("E aí ele disse é, é, é, é, é, é"))
+        assertNull(um("para ele, para ele, para ele, para ele que caiu"))
+        assertEquals("não, não, não faz isso", um("não, não, não faz isso"))
+        assertEquals(listOf(null, null, null, "fim"), semRepeticao(List(3) { Trecho(it * 1.0, it + 1.0, "Obrigado.") } + Trecho(3.0, 4.0, "fim")).map { it.texto })
+    }
+
+    @Test fun `nomes do glossario`() {
+        val g = listOf("Kaelthar", "Vaelindra", "Grumbak", "Ysolde", "Pedra Rúnica", "Ferro-Velho", "Eldrin", "Thornhelm")
+        assertEquals("O Kaelthar chamou a Vaelindra.", corrigeNomes("O Kailtar chamou a Vailindra.", g))
+        assertEquals("falar com a Ysolde sobre a Pedra Rúnica", corrigeNomes("falar com a Isolde sobre a pedra rúnica", g))
+        assertEquals("O capitão do Ferro-Velho, o Grumbak!", corrigeNomes("O capitão do ferro velho, o Grumbach!", g))
+        assertEquals("Eldrin olhou, Eldrin falou.", corrigeNomes("Eldrino olhou, Eldrin falou.", g))
+        assertEquals("A gente vende pedra e torneio.", corrigeNomes("A gente vende pedra e torneio.", g))
+        assertEquals("", corrigeNomes("", g))
+        assertEquals("sem glossário", corrigeNomes("sem glossário", emptyList()))
+    }
+
+    private fun voz(vararg v: Float, seg: Double, em: Double) = VozLocal(v, listOf(Fatia(em, em + seg)))
+
+    @Test fun `mesma voz fica com o mesmo numero em blocos diferentes`() {
+        val t = juntaVozes(
+            listOf(
+                voz(0f, 1f, 0f, seg = 60.0, em = 5.0), voz(1f, 0f, 0f, seg = 40.0, em = 70.0),
+                voz(0.95f, 0.1f, 0f, seg = 90.0, em = 300.0), voz(0.1f, 0.95f, 0f, seg = 20.0, em = 400.0),
+                voz(0f, 0.9f, 0.4f, seg = 2.0, em = 500.0), voz(0f, 0f, 1f, seg = 3.0, em = 600.0),
+            ),
+        )
+        assertEquals(listOf(1, 2, 2, 1, 1, 3), t.map { it.pessoa })
+        assertEquals(emptyList(), juntaVozes(emptyList()))
+    }
+
+    @Test fun `fala vai para quem mais falou nela`() {
+        val t = listOf(Turno(0.0, 4.0, 1), Turno(3.0, 10.0, 2))
+        assertEquals(2, quemFalou(2.0, 8.0, t))
+        assertEquals(2, quemFalou(11.0, 12.0, t))
+        assertNull(quemFalou(20.0, 21.0, t))
+    }
+
+    @Test fun `continua do ponto em que parou, mesmo com a ultima linha cortada`() {
+        val s = som(100)
+        val p = Processador(pasta, s)
+        var ouvidas = 0
+        val t = Transcritor(s, { x -> ouvidas++; listOf(Trecho(0.0, x.size / 16000.0, "janela $ouvidas")) }, sempreVoz)
+        p.transcreve(t, { ouvidas < 2 }) {}
+        File(pasta, "texto.jsonl").appendText("{\"trechos\":[{\"ini\":4")
+        val q = Processador(pasta, s)
+        q.transcreve(t, { true }) {}
+        val falas = q.monta(emptyList()).falas
+        assertEquals(falas.indices.map { "janela ${it + 1}" }, falas.map { it.texto })
+        assertEquals(100.0, falas.sumOf { it.fim - it.ini }, 0.01)
+    }
+
+    @Test fun `numera so quem falou e na ordem`() {
+        val r = montaTranscricao(
+            listOf(Trecho(5.0, 6.0, "b"), Trecho(0.0, 1.0, "a"), Trecho(50.0, 51.0, null)),
+            listOf(Turno(0.0, 1.0, 7), Turno(2.0, 2.2, 4), Turno(5.0, 6.0, 2)), emptyList(),
+        )
+        assertEquals(listOf("a" to 1, "b" to 2, null to null), r.falas.map { it.texto to it.pessoa })
+        assertEquals(listOf("Pessoa 1", "Pessoa 2"), r.pessoas.map { it.rotulo })
+    }
+}

@@ -1,0 +1,35 @@
+plugins {
+    alias(libs.plugins.android.app)
+    alias(libs.plugins.compose.compiler)
+}
+
+android {
+    namespace = "rolou.android"
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
+    defaultConfig {
+        applicationId = "rolou.app"
+        minSdk = 26
+        targetSdk = 37
+        versionCode = 1
+        versionName = "0.1"
+        // Celulares de verdade são ARM; as versões x86 da biblioteca de fala somam 40 MB que ninguém usaria.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+        }
+    }
+    // O pacote de fala e o onnxruntime trazem a mesma biblioteca, na mesma versão.
+    packaging { jniLibs.pickFirsts += "**/libonnxruntime.so" }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation(project(":compartilhado"))
+    implementation(libs.activity.compose)
+    implementation(libs.splashscreen)
+}

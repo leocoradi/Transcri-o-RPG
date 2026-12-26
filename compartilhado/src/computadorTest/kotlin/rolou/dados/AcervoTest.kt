@@ -1,0 +1,66 @@
+package rolou.dados
+
+import java.io.File
+import kotlin.io.path.createTempDirectory
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import rolou.audio.GravaBlocos
+import rolou.audio.TAXA
+
+class AcervoTest {
+    private val raiz = createTempDirectory("rolou").toFile()
+
+    @AfterTest fun limpa() { raiz.deleteRecursively() }
+
+    @Test fun `gravacao interrompida volta como sessao pronta para transcrever`() {
+        val a = Acervo(raiz)
+        val s = Sessao(campanha = "c", nome = "Sessão 1", inicio = 1)
+        a.salva(s)
+        GravaBlocos(a.pastaSom(s.id)).escreve(ShortArray(TAXA * 70))
+        val volta = Acervo(raiz).sessoes.value.single()
+        assertEquals(Etapa.Fila, volta.etapa)
+        assertEquals(70.0, volta.segundos)
+    }
+
+    @Test fun `apagar tira audio, texto e a sessao da lista`() {
+        val a = Acervo(raiz)
+        val s = Sessao(campanha = "c", nome = "x", inicio = 1)
+        a.salva(s)
+        a.salva(s.id, Transcricao())
+        GravaBlocos(a.pastaSom(s.id)).use { it.escreve(ShortArray(10)) }
+        a.apaga(s.id)
+        assertEquals(emptyList(), a.sessoes.value)
+        assertEquals(emptyList(), File(raiz, "sessoes").list()!!.toList())
+    }
+
+    @Test fun `arquivo novo pela metade nao estraga o antigo`() {
+        val a = Acervo(raiz)
+        a.salva(Campanha(id = "1", nome = "Véu"))
+        File(raiz, "campanhas.json.novo").writeText("[{\"id\":")
+        assertEquals("Véu", Acervo(raiz).campanhas.value.single().nome)
+    }
+
+    private val t = Transcricao(
+        listOf(Pessoa(1), Pessoa(2, "Bia"), Pessoa(3)),
+        listOf(Fala(0.0, 3.0, "a", 1), Fala(3.2, 7.0, "b", 1), Fala(7.0, 9.0, "c", 2), Fala(9.0, 21.0, "d", 1), Fala(21.0, 22.0, "e", 3)),
+    )
+
+    @Test fun `renomeia, junta e corrige autoria`() {
+        assertEquals("Téo", t.renomeia(1, " Téo ").rotulo(1))
+        assertEquals("Pessoa 1", t.renomeia(1, "  ").rotulo(1))
+        val j = t.junta(1, 2)
+        assertEquals("Bia", j.rotulo(1), "quem não tinha nome herda o da outra")
+        assertEquals(listOf(1, 1, 1, 1, 3), j.falas.map { it.pessoa })
+        assertFalse(j.pessoas.any { it.id == 2 })
+        assertEquals(t, t.junta(1, 1))
+        assertEquals(2, t.corrigeAutor(4, 2).falas[4].pessoa)
+    }
+
+    @Test fun `amostra tem de 5 a 10 segundos`() {
+        assertEquals(9.0..19.0, t.amostra(1))
+        assertNull(t.amostra(2))
+    }
+}
