@@ -44,7 +44,7 @@ Regras publicadas por eles para a API, consultadas em dezembro de 2026. Elas mud
 | [Anthropic](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) | Apaga em até 30 dias, salvo exceções como texto que viole as regras de uso. Por padrão, não treina modelos com isso |
 | [Groq](https://console.groq.com/docs/your-data) | Por padrão, não guarda. Pode registrar por até 30 dias para investigar falha ou abuso |
 | [Google, com cobrança ligada](https://ai.google.dev/gemini-api/terms) | Guarda por tempo limitado para investigar abuso e não usa para melhorar os produtos |
-| [Google, plano grátis](https://ai.google.dev/gemini-api/terms) | Usa para melhorar os produtos, e gente da equipe pode ler. Pede para não mandar dados pessoais |
+| [Google, plano grátis](https://ai.google.dev/gemini-api/terms) | Usa para melhorar os produtos, e revisores humanos podem ler. Pede para não mandar dados pessoais |
 | [NVIDIA, acesso de teste](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf) | Guarda por 30 dias, pode usar para melhorar os modelos e pede para não mandar dados pessoais |
 
 ## Chaves de API

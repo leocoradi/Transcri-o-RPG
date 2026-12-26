@@ -79,7 +79,7 @@ Valores de uma sessão de 4 horas:
 ### Acesso grátis
 
 - **Groq:** o limite é de [200 mil tokens por dia](https://console.groq.com/docs/rate-limits). Em uma simulação com ele, o resumo de uma sessão de 2 horas cabe em um dia, e o de uma de 4 horas leva dois. O app para na cota e continua de onde parou.
-- **Google:** no plano grátis, ele usa o texto para melhorar os produtos dele, e gente da equipe pode ler ([termos](https://ai.google.dev/gemini-api/terms)).
+- **Google:** no plano grátis, ele usa o texto para melhorar os produtos dele, e revisores humanos podem ler ([termos](https://ai.google.dev/gemini-api/terms)).
 - **NVIDIA:** o acesso é para teste. Pelos [termos](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf), ela guarda o texto por 30 dias, pode usar para melhorar os modelos dela e pede que não haja dados pessoais.
 - **Neste computador:** o modelo roda na sua máquina, sem limite e sem envio. Veja a seção seguinte.
 
