@@ -7,6 +7,8 @@ import rolou.hms
 import rolou.porcento
 import rolou.quantos
 import rolou.resumo.Basico
+import rolou.resumo.Narrativo
+import rolou.resumo.dita
 
 /** O que a pessoa copia ou exporta, antes de virar Markdown, TXT ou PDF. */
 class Documento(val titulo: String, val detalhe: String, val partes: List<Parte>)
@@ -26,6 +28,9 @@ fun partes(r: Basico, t: Transcricao) = listOf(
     Parte("Tempo de fala", r.participacao.map { Item(null, "${t.rotulo(it.pessoa)}: ${duracao(it.segundos)}, ${porcento(it.fracao)}") }),
     Parte("Linha do tempo", r.linhaDoTempo.map { Item(it.em, it.texto) }),
 ).filter { it.nivel == 2 || it.itens.isNotEmpty() }
+
+fun partes(n: Narrativo, t: Transcricao) = listOf(Parte("Resumo narrativo", nivel = 2)) +
+    n.filterValues { it.isNotEmpty() }.map { (a, notas) -> Parte(a.titulo, notas.map { Item(t.falas[it.fala].ini, it.dita(t)) }) }
 
 fun Documento.txt() = buildString {
     append(titulo).append('\n').append(detalhe).append('\n')

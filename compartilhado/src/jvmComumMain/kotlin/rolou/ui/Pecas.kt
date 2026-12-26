@@ -75,6 +75,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -311,10 +314,13 @@ fun Linha(aoTocar: () -> Unit, modifier: Modifier = Modifier, conteudo: @Composa
     }
 
 @Composable
-fun Campo(rotulo: String, valor: String, aoMudar: (String) -> Unit, modifier: Modifier = Modifier, ajuda: String? = null, exemplo: String? = null, erro: String? = null, teclado: KeyboardOptions = KeyboardOptions.Default, aoConfirmar: KeyboardActions = KeyboardActions.Default) =
+fun Campo(rotulo: String, valor: String, aoMudar: (String) -> Unit, modifier: Modifier = Modifier, ajuda: String? = null, exemplo: String? = null, erro: String? = null, teclado: KeyboardOptions = KeyboardOptions.Default, aoConfirmar: KeyboardActions = KeyboardActions.Default, secreto: Boolean = false) =
     OutlinedTextField(
         valor, aoMudar, modifier.fillMaxWidth(), label = { Text(rotulo) }, placeholder = exemplo?.let { { Text(it) } }, singleLine = true,
-        supportingText = (erro ?: ajuda)?.let { { Text(it, style = MaterialTheme.typography.bodyMedium) } }, isError = erro != null, keyboardOptions = teclado, keyboardActions = aoConfirmar, shape = MaterialTheme.shapes.small,
+        supportingText = (erro ?: ajuda)?.let { { Text(it, style = MaterialTheme.typography.bodyMedium) } }, isError = erro != null, keyboardActions = aoConfirmar, shape = MaterialTheme.shapes.small,
+        // O teclado de senha não aprende nem sugere o que passa por ele.
+        keyboardOptions = if (secreto) KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password) else teclado,
+        visualTransformation = if (secreto) PasswordVisualTransformation() else VisualTransformation.None,
     )
 
 /** Lista que abre embaixo do campo. */

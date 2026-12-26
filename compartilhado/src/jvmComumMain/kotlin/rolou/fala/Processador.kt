@@ -1,10 +1,10 @@
 package rolou.fala
 
 import java.io.File
-import java.io.FileOutputStream
 import kotlinx.serialization.Serializable
 import rolou.audio.Som
 import rolou.audio.TAXA
+import rolou.dados.Diario
 import rolou.dados.Fala
 import rolou.dados.Pessoa
 import rolou.dados.Transcricao
@@ -13,20 +13,6 @@ import rolou.dados.json
 private const val BLOCO_VOZES = 300 * TAXA
 
 @Serializable private class LinhaTexto(val trechos: List<Trecho>, val proxima: Long)
-
-/** Lista que só cresce, uma linha por passo já pronto. Linha pela metade (o app morreu escrevendo) é descartada. */
-private class Diario(private val arquivo: File) {
-    fun linhas(): List<String> {
-        if (!arquivo.exists()) return emptyList()
-        val inteiro = arquivo.readText()
-        val bom = inteiro.substring(0, inteiro.lastIndexOf('\n') + 1)
-        if (bom.length < inteiro.length) arquivo.writeText(bom)
-        return bom.lines().filter { it.isNotEmpty() }
-    }
-
-    fun anota(linha: String) = FileOutputStream(arquivo, true).use { it.write((linha + "\n").toByteArray()); it.fd.sync() }
-    fun apaga() { arquivo.delete() }
-}
 
 /** Som em texto com autoria. Cada janela e cada bloco de vozes fica salvo: ao recomeçar, continua do próximo. */
 class Processador(private val pasta: File, private val som: Som) {

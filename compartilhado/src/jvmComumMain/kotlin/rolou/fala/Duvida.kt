@@ -11,7 +11,7 @@ internal class Palavra(val texto: String, val certeza: Double)
 // Medidos em docs/fase-3-teste-tecnico.md. Uma palavra trocada numa frase boa se entende pelo resto; frase inteira
 // duvidosa costuma dizer outra coisa.
 private const val CERTEZA_DA_PALAVRA = 0.2
-private const val CERTEZA_DA_FRASE = 0.4
+internal const val CERTEZA_DA_FRASE = 0.4
 
 /** Troca o que é duvidoso por [inaudível]; null se a frase toda é duvidosa. */
 internal fun comDuvida(palavras: List<Palavra>): String? {

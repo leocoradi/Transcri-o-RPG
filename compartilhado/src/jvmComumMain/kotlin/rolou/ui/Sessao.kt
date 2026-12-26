@@ -31,15 +31,21 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.DrawableResource
 import rolou.Andamento
 import rolou.Rolou
+import rolou.audio.BYTES_POR_SEGUNDO
 import rolou.dados.Etapa
+import rolou.dados.Motor
 import rolou.dados.Sessao
 import rolou.dados.Transcricao
+import rolou.dolar
 import rolou.duracao
 import rolou.hms
+import rolou.llm.Funcao
 import rolou.porcento
 import rolou.recursos.Res
 import rolou.recursos.article
 import rolou.recursos.check
+import rolou.recursos.cloud
+import rolou.recursos.cloud_off
 import rolou.recursos.delete
 import rolou.recursos.download
 import rolou.recursos.edit
@@ -107,6 +113,7 @@ fun TelaSessao(rolou: Rolou, nav: Navegacao, id: String) {
         Janela.Mais -> Folha("Sessão", { janela = null }) {
             Opcao(Res.drawable.edit, "Renomear") { janela = Janela.Renomear }
             Opcao(Res.drawable.menu_book, "Trocar campanha") { janela = Janela.Campanha }
+            if (t?.falas?.any { it.texto != null } == true) Opcao(Res.drawable.article, "Revisar com LLM") { janela = null; nav.abre(Tela.Revisao(id)) }
             Opcao(Res.drawable.delete, "Apagar sessão") { janela = Janela.Apagar }
         }
         Janela.Renomear -> FolhaNome("Renomear", s.nome, { janela = null }) { nome -> rolou.muda(id) { it.copy(nome = nome) } }
@@ -128,17 +135,42 @@ private fun Opcao(icone: DrawableResource, nome: String, aoTocar: () -> Unit) = 
 /** Áudio salvo e transcrição por fazer: porque nunca começou, porque a pessoa parou ou porque algo falhou. */
 @Composable
 private fun Parada(rolou: Rolou, s: Sessao) {
-    val falta = remember(s) { rolou.faltaBaixar() }
+    val ajustes by rolou.ajustes.atuais.collectAsState()
+    val internet by rolou.aparelho.internet.collectAsState()
+    val falta = remember(s, ajustes) { rolou.faltaBaixar() }
     val comecou = s.transcrito > 0
+    val porApi = ajustes.motor == Motor.Api
+    val resta = s.segundos - s.transcrito
     Vazio(
         if (s.aviso != null) Res.drawable.error else Res.drawable.article,
         if (comecou) "A transcrição parou em ${hms(s.transcrito)}" else "Ainda sem transcrição",
         listOfNotNull(
             s.aviso ?: if (comecou) "O que foi feito está salvo. Continue do mesmo ponto." else "O áudio está salvo: ${duracao(s.segundos)}. Transcreva quando quiser.",
-            if (falta > 0) "Antes, o app baixa o modelo de fala: ${tamanho(falta)}, uma vez só. Depois disso, transcreve sem internet." else null,
+            if (falta > 0) "Antes, o app baixa o modelo ${if (porApi) "que separa as vozes" else "de fala"}: ${tamanho(falta)}, uma vez só." + if (porApi) "" else " Depois disso, transcreve sem internet." else null,
         ).joinToString("\n\n"),
         erro = s.aviso != null,
-    ) { Botao(if (falta > 0) "Baixar e transcrever" else if (comecou) "Continuar" else "Transcrever agora", { rolou.transcreve(s.id) }) }
+    ) {
+        if (porApi) PorApi(rolou, s, resta)
+        else Botao(if (falta > 0) "Baixar e transcrever" else if (comecou) "Continuar" else "Transcrever agora", { rolou.transcreve(s.id) })
+        if (!internet && (porApi || falta > 0)) Recado(Res.drawable.cloud_off, "Sem internet", if (porApi) "O envio espera a conexão voltar." else "O download espera a conexão voltar.")
+    }
+}
+
+/** O áudio só sai depois que a pessoa vê para onde vai, quanto pesa e quanto deve custar. */
+@Composable
+private fun PorApi(rolou: Rolou, s: Sessao, resta: Double) {
+    val chaves by rolou.chaves.lista.collectAsState()
+    val ajustes by rolou.ajustes.atuais.collectAsState()
+    val internet by rolou.aparelho.internet.collectAsState()
+    val uso = remember(ajustes, chaves) { rolou.uso(Funcao.Audio) }
+    // Terminada a transcrição, falta só separar as vozes, que é feito aqui.
+    if (resta < 1) return Botao("Continuar", { rolou.transcreve(s.id) })
+    Cartao {
+        Etiqueta("Sai do aparelho", Res.drawable.cloud)
+        if (uso != null) Text("O áudio vai para ${uso.first.provedor.comArtigo}, com a chave ${uso.first.apelido}. São ${duracao(resta)}, ${tamanho((resta * BYTES_POR_SEGUNDO).toLong())}. Custo estimado: ${dolar(resta / 3600 * uso.second.entrada)}.")
+        LinhaProvedor(rolou, Funcao.Audio)
+        Botao(if (s.transcrito > 0) "Continuar" else "Enviar e transcrever", { rolou.transcreve(s.id) }, ligado = uso != null && internet)
+    }
 }
 
 private fun LazyListScope.processando(rolou: Rolou, s: Sessao, a: Andamento?) {

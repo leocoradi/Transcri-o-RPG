@@ -15,6 +15,7 @@ sealed interface Tela {
     @Serializable data object Nova : Tela
     @Serializable data object Gravando : Tela
     @Serializable data class Sessao(val id: String) : Tela
+    @Serializable data class Revisao(val id: String) : Tela
     @Serializable data class Campanha(val id: String) : Tela
 }
 

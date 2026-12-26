@@ -22,10 +22,12 @@ import rolou.exporta.markdown
 import rolou.exporta.partes
 import rolou.exporta.pdf
 import rolou.exporta.txt
+import rolou.llm.Funcao
 import rolou.paraCopiar
 import rolou.recursos.Res
 import rolou.recursos.content_copy
 import rolou.recursos.download
+import rolou.resumo.narrativo
 import rolou.resumo.resumoBasico
 import rolou.salvaArquivo
 
@@ -55,9 +57,11 @@ fun FolhaExportar(rolou: Rolou, s: Sessao, t: Transcricao, fecha: () -> Unit) = 
     val copia = copiador(rolou)
     val escopo = rememberCoroutineScope()
     val salva = salvaArquivo { deu -> rolou.recado(if (deu) "Arquivo salvo." else "Não deu para salvar o arquivo. Veja se há espaço livre."); if (deu) fecha() }
-    val opcoes = listOf<Pair<String, () -> List<Parte>>>(
+    val como = situacao(rolou, s, t, Funcao.Resumo)
+    val opcoes = listOfNotNull<Pair<String, () -> List<Parte>>>(
         "Transcrição" to { partes(t) },
         "Resumo básico" to { partes(resumoBasico(s, t, rolou.glossario(s.id)), t) },
+        if (como?.faltam == 0) "Resumo narrativo" to { partes(narrativo(como.feitas), t) } else null,
     )
     var fora by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var formato by rememberSaveable { mutableStateOf(Formato.Markdown) }

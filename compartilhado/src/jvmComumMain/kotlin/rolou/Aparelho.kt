@@ -1,6 +1,7 @@
 package rolou
 
 import java.io.File
+import javax.crypto.SecretKey
 import kotlinx.coroutines.flow.StateFlow
 import rolou.audio.Bateria
 import rolou.audio.Microfone
@@ -28,6 +29,8 @@ interface Aparelho {
     fun trabalho(t: Trabalho?)
     /** Aviso que precisa ser notado com a tela apagada. */
     fun alerta(titulo: String, texto: String)
+    /** A chave AES que fica no cofre do sistema e cifra as chaves de API. Só é criada quando [cria]. Falha se o cofre não abrir. */
+    fun chaveMestra(cria: Boolean): SecretKey
 }
 
 /** Um arquivo de áudio que a pessoa escolheu. */

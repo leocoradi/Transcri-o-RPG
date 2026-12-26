@@ -14,10 +14,15 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
 import java.io.File
+import java.security.KeyStore
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,6 +36,8 @@ import rolou.audio.Saida
 private const val CANAL_TRABALHO = "trabalho"
 private const val CANAL_AVISOS = "avisos"
 private const val ID_TRABALHO = 1
+private const val COFRE = "AndroidKeyStore"
+private const val CHAVE_MESTRA = "rolou"
 
 /** [icone] é o desenho de uma cor só que o Android põe na barra de cima. */
 class AparelhoAndroid(private val app: Application, internal val icone: Int) : Aparelho {
@@ -76,6 +83,17 @@ class AparelhoAndroid(private val app: Application, internal val icone: Int) : A
         Notification.Builder(app, CANAL_AVISOS).setSmallIcon(icone).setContentTitle(titulo).setContentText(texto)
             .setStyle(Notification.BigTextStyle().bigText(texto)).setContentIntent(abreApp(app)).setAutoCancel(true).build(),
     )
+
+    /** Mora no Android Keystore: o app a usa para cifrar, mas nem ele consegue ler os bytes dela. */
+    @Synchronized
+    override fun chaveMestra(cria: Boolean): SecretKey {
+        val cofre = KeyStore.getInstance(COFRE).apply { load(null) }
+        (cofre.getKey(CHAVE_MESTRA, null) as SecretKey?)?.let { return it }
+        check(cria) { "Sem chave mestra" }
+        val como = KeyGenParameterSpec.Builder(CHAVE_MESTRA, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build()
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, COFRE).apply { init(como) }.generateKey()
+    }
 
     internal companion object { var atual: AparelhoAndroid? = null }
 }

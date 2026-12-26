@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import java.io.File
+import javax.crypto.spec.SecretKeySpec
 import javax.imageio.ImageIO
 import kotlin.math.sin
 import kotlin.test.assertTrue
@@ -32,6 +33,7 @@ import rolou.dados.Fala
 import rolou.dados.Pessoa
 import rolou.dados.Sessao
 import rolou.dados.Transcricao
+import rolou.llm.Provedor
 import rolou.tema.TemaRolou
 
 /**
@@ -55,6 +57,8 @@ class AparelhoFalso(override val pasta: File) : Aparelho {
     override fun saida() = object : Saida { override fun escreve(som: ShortArray) = Thread.sleep(som.size * 1000L / TAXA); override fun close() = Unit }
     override fun trabalho(t: Trabalho?) = Unit
     override fun alerta(titulo: String, texto: String) = Unit
+    @Volatile var cofre = true
+    override fun chaveMestra(cria: Boolean) = if (cofre) SecretKeySpec(ByteArray(32) { it.toByte() }, "AES") else error("cofre fechado")
 }
 
 private fun tom(i: Int) = (sin(i * 0.11) * 14_000 * (0.15 + 0.85 * sin(i / 9000.0) * sin(i / 9000.0)) * (0.3 + 0.7 * sin(i / 31000.0) * sin(i / 31000.0))).toInt().toShort()
@@ -71,9 +75,18 @@ val FALAS = listOf(
     Fala(52.0, 60.0, "Você chega ao fundo do poço e ouve o sino do Farol de Sarn.", 1),
 )
 
+/** O que a LLM devolveria para [FALAS]. */
+const val RESUMO_DE_TESTE = """{
+"acontecimentos":[{"fala":0,"texto":"A ponte cedeu e o grupo perdeu a passagem."},{"fala":6,"texto":"A Pessoa 2 desceu pelo poço de Ormuã com a corda de Tadeu."}],
+"npcs":[{"fala":3,"nome":"Tadeu","texto":"Deu a corda para a Ilka no farol."}],
+"lugares_e_itens":[{"fala":1,"nome":"Poço de Ormuã","texto":"Passagem para o outro lado da ponte."},{"fala":4,"nome":"Corda","texto":"Vinte metros, já meio puída."}],
+"decisoes":[{"fala":1,"texto":"Descer pelo poço."}],
+"pontas_soltas":[{"fala":0,"texto":"Quem apagou a lanterna do outro lado?"}],
+"fora_do_jogo":[{"fala":5,"texto":"Conversa sobre refrigerante."}]}"""
+
 /** Três sessões e uma campanha, como no protótipo. */
-fun comSessoes(pasta: File): Rolou {
-    val r = Rolou(AparelhoFalso(pasta))
+fun comSessoes(pasta: File, endereco: (Provedor) -> String = { "http://127.0.0.1:9/v1" }): Rolou {
+    val r = Rolou(AparelhoFalso(pasta), endereco)
     val c = Campanha("c1", "Costa de Ormuã", listOf("Ormuã", "Ilka", "Tadeu", "Farol de Sarn", "Ordem do Sal"))
     r.acervo.salva(c)
     val dia = 86_400_000L

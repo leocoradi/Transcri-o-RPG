@@ -39,3 +39,6 @@ fun data(milissegundos: Long, hoje: LocalDate = LocalDate.now()): String {
 
 /** Bytes em MB ou GB, com vírgula. */
 fun tamanho(bytes: Long): String = if (bytes < 950_000_000) "${(bytes + 500_000) / 1_000_000} MB" else "%.1f GB".format(PT_BR, bytes / 1e9)
+
+/** US$ 0,04. Abaixo de um centavo não vale a pena dizer quanto. */
+fun dolar(valor: Double): String = if (valor < 0.01) "menos de US$ 0,01" else "US$ %.2f".format(PT_BR, valor)

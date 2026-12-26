@@ -9,24 +9,29 @@ import rolou.audio.TAXA
 data class Trecho(val ini: Double, val fim: Double, val texto: String?)
 
 /** Transforma até 29 s de som em trechos, com tempos contados do começo do som recebido. */
-fun interface Reconhecedor { fun ouve(som: FloatArray): List<Trecho> }
+fun interface Reconhecedor {
+    fun ouve(som: FloatArray): List<Trecho>
+    /** Quantas amostras de cada vez, da menor à maior janela. */
+    val janela: IntRange get() = JANELA
+}
 
 /** Chance de haver voz, de 0 a 1, em cada quadro de [QUADRO] amostras. */
 fun interface DetectorDeVoz { fun ouve(som: FloatArray): FloatArray }
 
 const val QUADRO = 512
-private val JANELA = 18 * TAXA..29 * TAXA
-private val CURTA = 5 * TAXA..10 * TAXA
+internal val JANELA = 18 * TAXA..29 * TAXA
+internal val CURTA = 5 * TAXA..10 * TAXA
 
 class Janela(val trechos: List<Trecho>, val proxima: Long)
 
 /**
- * Anda pela sessão em janelas de 18 a 29 s cortadas no ponto mais silencioso. O modelo escuta mais contexto assim do que
- * frase a frase, e errou menos nos testes. Cada janela é independente: quem chama salva o resultado e a próxima posição.
+ * Anda pela sessão em janelas cortadas no ponto mais silencioso, de 18 a 29 s nos modelos do aparelho. Eles escutam mais
+ * contexto assim do que frase a frase, e erraram menos nos testes. Cada janela é independente: quem chama salva o
+ * resultado e a próxima posição.
  */
 class Transcritor(private val som: Som, private val reconhece: Reconhecedor, private val voz: DetectorDeVoz) {
     fun janela(pos: Long): Janela {
-        val j = janela(pos, JANELA)
+        val j = janela(pos, reconhece.janela)
         // Com voz e sem uma palavra entendida, um pedaço menor costuma salvar parte do que foi dito.
         return if (j.trechos.isNotEmpty() && j.trechos.all { it.texto == null } && j.proxima - pos > CURTA.last) janela(pos, CURTA) else j
     }

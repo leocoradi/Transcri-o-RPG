@@ -108,6 +108,7 @@ private fun LinhaDaFala(rolou: Rolou, s: Sessao, t: Transcricao, l: Exibida, cor
         rolou.tocador.estado.map { it.sessao == s.id && it.tocando && it.posicao >= f.ini && it.posicao < f.fim }.distinctUntilChanged()
     }.collectAsState(false)
     var escolhendo by rememberSaveable { mutableStateOf(false) }
+    var original by rememberSaveable { mutableStateOf(false) }
     val quem = t.rotulo(f.pessoa)
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -118,6 +119,7 @@ private fun LinhaDaFala(rolou: Rolou, s: Sessao, t: Transcricao, l: Exibida, cor
                 Forte(quem, Modifier.weight(1f, fill = false))
                 if (l.marcada) Icon(painterResource(Res.drawable.bookmark), "Momento marcado", tint = som)
             }
+            if (f.original != null) BotaoIcone(Res.drawable.edit, "Fala revisada. Ver o texto original", { original = true })
             Tempo(f.ini)
         }
         Surface(
@@ -143,6 +145,13 @@ private fun LinhaDaFala(rolou: Rolou, s: Sessao, t: Transcricao, l: Exibida, cor
             if (p.id == f.pessoa) Icon(painterResource(Res.drawable.check), "Autor atual")
         }
         Linha({ muda((t.pessoas.maxOfOrNull { it.id } ?: 0) + 1) }) { Icone(Res.drawable.add, Modifier.size(28.dp)); Text("Outra pessoa") }
+    }
+    if (original && f.original != null) Folha("Texto original", { original = false }) {
+        Text(f.original)
+        Escolhas {
+            Botao("Manter a revisão", { original = false }, tipo = Tipo.Texto)
+            Botao("Voltar ao original", { original = false; corrige(t.copy(falas = t.falas.mapIndexed { i, x -> if (i == l.indice) x.copy(texto = x.original, original = null) else x })) }, tipo = Tipo.Contorno)
+        }
     }
 }
 

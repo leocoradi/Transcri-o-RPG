@@ -33,16 +33,45 @@ import rolou.duracao
 import rolou.hms
 import rolou.quantos
 import rolou.porcento
+import rolou.llm.Funcao
 import rolou.recursos.Res
+import rolou.recursos.cloud
 import rolou.recursos.content_copy
 import rolou.resumo.Momento
 import rolou.resumo.NomeCitado
+import rolou.resumo.dita
+import rolou.resumo.narrativo
 import rolou.resumo.resumoBasico
 import rolou.tema.Espaco
 import rolou.tema.LocalCoresRolou
 
 fun LazyListScope.abaResumo(rolou: Rolou, s: Sessao, t: Transcricao) {
+    // Sem nenhuma palavra entendida não há o que enviar.
+    if (t.falas.any { it.texto != null }) item("narrativo") { Narrativo(rolou, s, t) }
     item("basico") { Basico(rolou, s, t) }
+}
+
+@Composable
+private fun Narrativo(rolou: Rolou, s: Sessao, t: Transcricao) {
+    val como = situacao(rolou, s, t, Funcao.Resumo)
+    val pronto = remember(como) { como?.takeIf { it.faltam == 0 }?.let { narrativo(it.feitas) } }
+    val copia = copiador(rolou)
+    Cartao {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Titulo("Resumo narrativo", Modifier.weight(1f))
+            if (pronto != null) BotaoIcone(Res.drawable.content_copy, "Copiar resumo narrativo", { copia("Resumo narrativo copiado.") { rolou.documento(s, partes(pronto, t)).txt() } })
+        }
+        if (como == null) return@Cartao Detalhe("Abrindo o resumo")
+        if (pronto == null) return@Cartao PedidoLlm(rolou, s, t, Funcao.Resumo, como)
+        Etiqueta("Feito com LLM", Res.drawable.cloud)
+        val cheios = pronto.filterValues { it.isNotEmpty() }.entries
+        if (cheios.isEmpty()) Detalhe("A LLM não encontrou nada da história nesta transcrição.")
+        cheios.forEachIndexed { i, (assunto, notas) ->
+            if (i > 0) HorizontalDivider()
+            Forte(assunto.titulo)
+            Column { for (n in notas) LinhaDeTempo(Momento(t.falas[n.fala].ini, n.dita(t)), { rolou.ouve(it) }) }
+        }
+    }
 }
 
 @Composable

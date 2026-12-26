@@ -59,6 +59,7 @@ import rolou.ui.TelaCampanha
 import rolou.ui.TelaCampanhas
 import rolou.ui.TelaGravando
 import rolou.ui.TelaNova
+import rolou.ui.TelaRevisao
 import rolou.ui.TelaSessao
 import rolou.ui.TelaSessoes
 import rolou.ui.Vazio
@@ -138,6 +139,7 @@ private fun Mostra(rolou: Rolou, nav: Navegacao, tela: Tela, guarda: SaveableSta
             Tela.Nova -> TelaNova(rolou, nav)
             Tela.Gravando -> TelaGravando(rolou, nav)
             is Tela.Sessao -> TelaSessao(rolou, nav, tela.id)
+            is Tela.Revisao -> TelaRevisao(rolou, nav, tela.id)
             is Tela.Campanha -> TelaCampanha(rolou, nav, tela.id)
         }
     }

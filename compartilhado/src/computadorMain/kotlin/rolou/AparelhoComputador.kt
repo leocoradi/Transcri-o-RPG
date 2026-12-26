@@ -1,5 +1,7 @@
 package rolou
 
+import com.github.javakeyring.Keyring
+import com.github.javakeyring.PasswordAccessException
 import com.sun.jna.Function
 import com.sun.jna.Memory
 import com.sun.jna.platform.win32.Kernel32
@@ -7,6 +9,10 @@ import com.sun.jna.platform.win32.WinBase
 import java.awt.Toolkit
 import java.io.File
 import java.net.NetworkInterface
+import java.security.SecureRandom
+import java.util.Base64
+import javax.crypto.SecretKey
+import javax.crypto.spec.SecretKeySpec
 import kotlin.concurrent.thread
 import kotlinx.coroutines.flow.MutableStateFlow
 import rolou.audio.Bateria
@@ -44,6 +50,18 @@ class AparelhoComputador : Aparelho {
     override fun microfone(): Microfone = MicrofoneDoComputador()
     override fun saida(): Saida = SaidaDoComputador()
     override fun alerta(titulo: String, texto: String) = Toolkit.getDefaultToolkit().beep()
+
+    /** Fica no Gerenciador de Credenciais do Windows, nas Chaves do macOS ou no GNOME Keyring/KWallet do Linux. */
+    @Synchronized
+    override fun chaveMestra(cria: Boolean): SecretKey = Keyring.create().use { cofre ->
+        val guardada = try {
+            cofre.getPassword("Rolou", "chave mestra")
+        } catch (e: PasswordAccessException) {
+            if (!cria) throw e
+            Base64.getEncoder().encodeToString(ByteArray(32).also(SecureRandom()::nextBytes)).also { cofre.setPassword("Rolou", "chave mestra", it) }
+        }
+        SecretKeySpec(Base64.getDecoder().decode(guardada), "AES")
+    }
 
     // Sem isto o computador dorme por falta de uso no meio de uma transcrição longa.
     private var acordado: AutoCloseable? = null

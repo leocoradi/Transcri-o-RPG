@@ -56,7 +56,7 @@ private fun iguais(alvo: String, palavrasDoNome: Int, k: Int, trecho: String, ab
 }
 
 /** Distância de edição entre dois sons. */
-private fun letras(a: String, b: String): Int {
+internal fun letras(a: String, b: String): Int {
     var antes = IntArray(b.length + 1) { it }
     for (i in a.indices) {
         val agora = IntArray(b.length + 1)

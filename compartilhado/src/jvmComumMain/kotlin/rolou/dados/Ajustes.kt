@@ -5,11 +5,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
+import rolou.llm.Funcao
+import rolou.llm.Uso
 
 enum class Motor { Preciso, Rapido, Api }
 
+/** [ligadas] são as funções de LLM que a pessoa quis; [usos] diz com qual chave e modelo cada função sai do aparelho. */
 @Serializable
-data class Ajustes(val motor: Motor = Motor.Preciso)
+data class Ajustes(val motor: Motor = Motor.Preciso, val ligadas: Set<Funcao> = emptySet(), val usos: Map<Funcao, Uso> = emptyMap())
 
 class GuardaAjustes(private val arquivo: File) {
     // Ajuste que não abre volta ao padrão: nada aqui é trabalho que a pessoa perderia.

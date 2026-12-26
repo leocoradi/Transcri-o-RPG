@@ -62,7 +62,7 @@ class GravaBlocos(private val pasta: File) : Closeable {
 
 private fun arquivos(pasta: File) = pasta.listFiles { f -> f.extension == "wav" }.orEmpty().sortedBy { it.name }
 
-private fun cabecalho(amostras: Int): ByteArray {
+internal fun cabecalho(amostras: Int): ByteArray {
     val dados = amostras * 2
     return ByteBuffer.allocate(CABECALHO).order(ByteOrder.LITTLE_ENDIAN)
         .put("RIFF".toByteArray()).putInt(36 + dados).put("WAVEfmt ".toByteArray()).putInt(16)
@@ -70,10 +70,10 @@ private fun cabecalho(amostras: Int): ByteArray {
         .put("data".toByteArray()).putInt(dados).array()
 }
 
-/** A sessão inteira vista como um som só, lida aos pedaços: quatro horas não cabem na memória de um celular. */
 /** Altura da barra, de 0 a 1, para um pico de 0 a 1. O ouvido percebe volume em escala logarítmica: -50 dB é o chão. */
 fun altura(pico: Float): Float = ((20 * log10(pico) + 50) / 50).coerceIn(0f, 1f)
 
+/** A sessão inteira vista como um som só, lida aos pedaços: quatro horas não cabem na memória de um celular. */
 class Som(pasta: File) {
     // O tamanho vem do arquivo e não do cabeçalho, que fica zerado se o app morrer no meio do bloco.
     private val blocos = arquivos(pasta).map { it to ((it.length() - CABECALHO).coerceAtLeast(0) / 2) }.filter { it.second > 0 }
