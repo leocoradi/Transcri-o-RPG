@@ -15,8 +15,8 @@ fun interface Reconhecedor { fun ouve(som: FloatArray): List<Trecho> }
 fun interface DetectorDeVoz { fun ouve(som: FloatArray): FloatArray }
 
 const val QUADRO = 512
-private const val MIN = 18 * TAXA
-private const val MAX = 29 * TAXA
+private val JANELA = 18 * TAXA..29 * TAXA
+private val CURTA = 5 * TAXA..10 * TAXA
 
 class Janela(val trechos: List<Trecho>, val proxima: Long)
 
@@ -26,8 +26,14 @@ class Janela(val trechos: List<Trecho>, val proxima: Long)
  */
 class Transcritor(private val som: Som, private val reconhece: Reconhecedor, private val voz: DetectorDeVoz) {
     fun janela(pos: Long): Janela {
-        val audio = som.leFloat(pos, MAX)
-        val n = if (pos + audio.size >= som.amostras) audio.size else corte(audio)
+        val j = janela(pos, JANELA)
+        // Com voz e sem uma palavra entendida, um pedaço menor costuma salvar parte do que foi dito.
+        return if (j.trechos.isNotEmpty() && j.trechos.all { it.texto == null } && j.proxima - pos > CURTA.last) janela(pos, CURTA) else j
+    }
+
+    private fun janela(pos: Long, tamanho: IntRange): Janela {
+        val audio = som.leFloat(pos, tamanho.last)
+        val n = if (pos + audio.size >= som.amostras) audio.size else corte(audio, tamanho.first)
         val x = audio.copyOf(n)
         val zero = pos.toDouble() / TAXA
         val falando = voz.ouve(x).map { it > 0.5f }.toBooleanArray()
@@ -44,13 +50,13 @@ class Transcritor(private val som: Som, private val reconhece: Reconhecedor, pri
         return Janela(trechos.map { it.copy(ini = zero + it.ini, fim = zero + it.fim) }, pos + (ate * TAXA).toLong())
     }
 
-    /** Ponto mais baixo do volume, em média de 200 ms, entre 18 e 29 s. */
-    private fun corte(x: FloatArray): Int {
+    /** Ponto mais baixo do volume, em média de 200 ms, de [minimo] em diante. */
+    private fun corte(x: FloatArray, minimo: Int): Int {
         val passo = TAXA / 100
         val e = FloatArray(x.size / passo) { q -> var s = 0f; for (i in q * passo until (q + 1) * passo) s += x[i] * x[i]; s }
-        var melhor = MIN / passo
+        var melhor = minimo / passo
         var menor = Float.MAX_VALUE
-        for (q in MIN / passo until e.size - 10) {
+        for (q in minimo / passo until e.size - 10) {
             var s = 0f
             for (k in q - 10 until q + 10) s += e[k]
             if (s < menor) { menor = s; melhor = q }
@@ -83,14 +89,14 @@ private fun buracos(falando: BooleanArray, trechos: List<Trecho>, ate: Double): 
 }
 
 /**
- * Com ruído, o modelo entra em laço ("é, é, é, é"). Quatro repetições seguidas do mesmo pedaço, ou a mesma frase três
- * vezes, viram [inaudível]: não dá para saber o que foi dito ali.
+ * O laço também pode sair partido em frases, ou vir do outro modelo. Oito palavras repetindo o mesmo pedaço, ou a mesma
+ * frase três vezes, viram [inaudível]: não dá para saber o que foi dito ali.
  */
 internal fun semRepeticao(trechos: List<Trecho>): List<Trecho> {
     fun nu(s: String?) = s.orEmpty().lowercase().filter { it.isLetterOrDigit() || it == ' ' }.split(' ').filter { it.isNotEmpty() }
     fun emLaco(p: List<String>) = (1..6).any { k ->
         var iguais = 0
-        for (i in k until p.size) { iguais = if (p[i] == p[i - k]) iguais + 1 else 0; if (iguais >= k * 3) return@any true }
+        for (i in k until p.size) { iguais = if (p[i] == p[i - k]) iguais + 1 else 0; if (iguais >= maxOf(k * 3, 8 - k)) return@any true }
         false
     }
     val textos = trechos.map { nu(it.texto) }

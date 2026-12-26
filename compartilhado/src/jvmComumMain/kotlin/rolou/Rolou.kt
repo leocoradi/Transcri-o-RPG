@@ -3,6 +3,7 @@ package rolou
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
@@ -14,7 +15,11 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import rolou.audio.Aviso
 import rolou.audio.Gravador
@@ -43,7 +48,11 @@ data class Andamento(val sessao: String?, val etapa: Etapa, val feito: Double, v
 
 data class Importando(val nome: String, val fracao: Float)
 
-/** O app sem as telas: uma gravação por vez e uma fila de transcrição. Vive enquanto o processo viver. */
+/**
+ * O app sem as telas: uma gravação por vez e uma fila de transcrição. Vive enquanto o processo viver.
+ * Abrir lê o disco, então quem cria usa uma thread de trabalho.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
 class Rolou(val aparelho: Aparelho) {
     val acervo = Acervo(File(aparelho.pasta, "dados"))
     val ajustes = GuardaAjustes(File(aparelho.pasta, "ajustes.json"))
@@ -68,9 +77,13 @@ class Rolou(val aparelho: Aparelho) {
     init {
         escopo.launch { for (x in fila) esvaziaFila() }
         escopo.launch {
-            combine(_gravacao, _andamento, _importando) { g, a, i ->
+            // O relógio da notificação anda sozinho: só a troca entre gravando e pausado interessa aqui.
+            val gravando = _gravacao.flatMapLatest { g ->
+                g?.gravador?.estado?.distinctUntilChangedBy { it.pausado }?.map { Trabalho.Gravando(it.pausado, it.segundos) } ?: flowOf(null)
+            }
+            combine(gravando, _andamento, _importando) { g, a, i ->
                 when {
-                    g != null -> Trabalho.Gravando(false)
+                    g != null -> g
                     a != null -> Trabalho.Processando(titulo(a.etapa), (a.fracao * 100).toInt() / 100f)
                     i != null -> Trabalho.Processando("Importando ${i.nome}", (i.fracao * 100).toInt() / 100f)
                     else -> null

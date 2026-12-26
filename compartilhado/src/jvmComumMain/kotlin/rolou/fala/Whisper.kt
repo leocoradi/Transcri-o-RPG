@@ -23,6 +23,9 @@ private const val SALTO = 160
 private const val JANELA_FFT = 400
 private const val SEGUNDOS_POR_MARCA = 0.02
 
+/** Com ruído ou música o modelo repete o mesmo pedaço sem parar ("é, é, é, é"). Olha só o fim da lista. */
+internal fun emLaco(t: List<Int>): Boolean = (1..12).any { k -> t.size >= k * 4 && t.size >= k + 14 && (1..maxOf(k * 3, 14)).all { t[t.size - it] == t[t.size - it - k] } }
+
 /**
  * Whisper rodando direto no onnxruntime. A biblioteca de fala não devolve em Kotlin o tempo das frases nem a confiança, e
  * não aceita nomes como contexto; aqui os três vêm do mesmo laço de decodificação, com as regras de tempo do modelo original.
@@ -87,6 +90,8 @@ class Whisper(pasta: File, prefixo: String, fios: Int, private val nomes: () -> 
                 val e = escolhe(FloatArray(vocabulario).also { notas.get(it) }, saida)
                 if (e.token == fim) break
                 saida += e
+                // A frase que entrou em laço sai inteira: o Transcritor ouve de novo a partir do começo dela.
+                if (emLaco(saida.map { it.token })) { while (saida.last().token < marca0) saida.removeLast(); break }
                 tokens = listOf(e.token)
             }
         } finally {

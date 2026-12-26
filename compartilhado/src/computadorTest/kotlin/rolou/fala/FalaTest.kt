@@ -40,7 +40,7 @@ class FalaTest {
 
     @Test fun `corta no silencio`() {
         val s = som(40) { if (it in 22 * TAXA until 23 * TAXA) 0 else 1000 }
-        assertEquals(22.5, Transcritor(s, { emptyList() }, sempreVoz).janela(0).proxima / 16000.0, 0.5)
+        assertEquals(22.5, Transcritor(s, { listOf(Trecho(0.0, it.size / 16000.0, "oi")) }, sempreVoz).janela(0).proxima / 16000.0, 0.5)
     }
 
     @Test fun `so musica nao vai para o modelo`() {
@@ -63,11 +63,31 @@ class FalaTest {
         assertEquals(10L * TAXA, nada.proxima)
     }
 
+    @Test fun `trecho em que nada saiu e ouvido de novo em pedaco menor`() {
+        val tamanhos = mutableListOf<Double>()
+        val j = Transcritor(som(60), { x -> tamanhos += x.size / 16000.0; if (tamanhos.size == 1) emptyList() else listOf(Trecho(0.0, x.size / 16000.0, "agora foi")) }, sempreVoz).janela(0)
+        assertEquals(listOf("agora foi"), j.trechos.map { it.texto })
+        assertTrue(tamanhos[0] >= 18 && tamanhos[1] in 5.0..10.0, "$tamanhos")
+        assertEquals(tamanhos[1], j.proxima / 16000.0, 0.01)
+        // Se nem assim sair, segue adiante: a transcrição não pode ficar presa no mesmo ponto.
+        val nada = Transcritor(som(60), { emptyList() }, sempreVoz).janela(0)
+        assertTrue(nada.proxima in 5L * TAXA..10L * TAXA && nada.trechos.single().texto == null)
+    }
+
+    @Test fun `percebe o laco no comeco`() {
+        val fala = (1..40).toList()
+        assertTrue(!emLaco(fala) && !emLaco(emptyList()) && !emLaco(listOf(5, 5, 5, 5)))
+        assertTrue(emLaco(fala + List(15) { 7 }), "um pedaço só")
+        assertTrue(emLaco(fala + List(8) { listOf(7, 8) }.flatten()), "é, é, é")
+        assertTrue(emLaco(fala + List(4) { listOf(1, 2, 3, 4, 5, 6) }.flatten()), "frase inteira")
+        assertTrue(!emLaco(fala + List(3) { listOf(7, 8) }.flatten()), "gagueira")
+    }
+
     @Test fun `laco do modelo vira inaudivel e gagueira nao`() {
         fun um(t: String) = semRepeticao(listOf(Trecho(0.0, 1.0, t))).single().texto
-        assertNull(um("E aí ele disse é, é, é, é, é, é"))
+        assertNull(um("E aí ele disse é, é, é, é, é, é, é, é"))
         assertNull(um("para ele, para ele, para ele, para ele que caiu"))
-        assertEquals("não, não, não faz isso", um("não, não, não faz isso"))
+        assertEquals("vai, vai, vai, vai, vai, dezessete", um("vai, vai, vai, vai, vai, dezessete"))
         assertEquals(listOf(null, null, null, "fim"), semRepeticao(List(3) { Trecho(it * 1.0, it + 1.0, "Obrigado.") } + Trecho(3.0, 4.0, "fim")).map { it.texto })
     }
 

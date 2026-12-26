@@ -8,7 +8,8 @@ import rolou.audio.Saida
 
 /** Trabalho longo, que precisa continuar com a tela apagada. */
 sealed interface Trabalho {
-    data class Gravando(val pausado: Boolean) : Trabalho
+    /** [segundos] já gravados quando este estado começou. */
+    data class Gravando(val pausado: Boolean, val segundos: Double) : Trabalho
     /** [fracao] de 0 a 1, em passos de 1%. */
     data class Processando(val texto: String, val fracao: Float) : Trabalho
 }
