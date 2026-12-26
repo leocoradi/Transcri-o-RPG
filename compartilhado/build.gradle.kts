@@ -23,6 +23,16 @@ val jarFala = files(layout.buildDirectory.file("fala/sherpa-onnx-classes.jar")).
 
 dependencies { pacoteFala("com.k2fsa:sherpa-onnx:${libs.versions.sherpa.get()}@aar") }
 
+// O instalador é gerado em cada sistema e leva só as bibliotecas nativas dele.
+val arm = System.getProperty("os.arch") in listOf("aarch64", "arm64")
+val (sistemaFala, sistemaFfmpeg) = System.getProperty("os.name").lowercase().let { so ->
+    when {
+        so.startsWith("win") -> (if (arm) "win-arm64" else "win-x64") to "windows-x86_64"
+        "mac" in so -> if (arm) "osx-arm64" to "macosx-arm64" else "osx-x86_64" to "macosx-x86_64"
+        else -> if (arm) "linux-aarch64" to "linux-arm64" else "linux-x64" to "linux-x86_64"
+    }
+}
+
 kotlin {
     android {
         namespace = "rolou.compartilhado"
@@ -66,6 +76,11 @@ kotlin {
                 implementation(project(":assetmanager"))
                 implementation(libs.onnxruntime)
                 implementation(libs.coroutines.swing)
+                // O Java só abre WAV; o ffmpeg lê o que sai de qualquer celular.
+                implementation(libs.ffmpeg)
+                runtimeOnly("org.bytedeco:ffmpeg:${libs.versions.ffmpeg.get()}:$sistemaFfmpeg")
+                runtimeOnly("org.bytedeco:javacpp:${libs.versions.javacpp.get()}:$sistemaFfmpeg")
+                implementation(libs.java.keyring)
             }
         }
         val computadorTest by getting { dependencies { implementation(kotlin("test")) } }
@@ -77,15 +92,6 @@ compose.resources {
     publicResClass = true
 }
 
-// Biblioteca nativa de fala para o sistema em que o Gradle roda; o app empacotado leva a do sistema dele.
-val sistemaFala = System.getProperty("os.name").lowercase().let { so ->
-    val arm = System.getProperty("os.arch") in listOf("aarch64", "arm64")
-    when {
-        "win" in so && "darwin" !in so -> "win-" + if (arm) "arm64" else "x64"
-        "mac" in so -> "osx-" + if (arm) "arm64" else "x86_64"
-        else -> "linux-" + if (arm) "aarch64" else "x64"
-    }
-}
 val nativosFala: Configuration by configurations.creating
 dependencies { nativosFala("com.k2fsa:sherpa-onnx-jni:${libs.versions.sherpa.get()}:$sistemaFala@tar.bz2") }
 val pastaNativos = layout.buildDirectory.dir("fala/nativos")

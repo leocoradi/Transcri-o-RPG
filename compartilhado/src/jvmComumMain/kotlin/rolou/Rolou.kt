@@ -1,0 +1,312 @@
+package rolou
+
+import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import rolou.audio.Aviso
+import rolou.audio.Gravador
+import rolou.audio.GravaBlocos
+import rolou.audio.Parada
+import rolou.audio.Tocador
+import rolou.dados.Acervo
+import rolou.dados.Ajustes
+import rolou.dados.Etapa
+import rolou.dados.GuardaAjustes
+import rolou.dados.Motor
+import rolou.dados.Sessao
+import rolou.fala.Arquivo
+import rolou.fala.Modelo
+import rolou.fala.Modelos
+import rolou.fala.Processador
+import rolou.fala.SemEspaco
+import rolou.fala.Transcritor
+
+class Gravacao(val sessao: String, val gravador: Gravador)
+
+/** [feito] e [total] em segundos de áudio, ou em bytes durante o download. */
+data class Andamento(val sessao: String?, val etapa: Etapa, val feito: Double, val total: Double, val restamSegundos: Double? = null) {
+    val fracao get() = if (total > 0) (feito / total).coerceIn(0.0, 1.0).toFloat() else 0f
+}
+
+data class Importando(val nome: String, val fracao: Float)
+
+/** O app sem as telas: uma gravação por vez e uma fila de transcrição. Vive enquanto o processo viver. */
+class Rolou(val aparelho: Aparelho) {
+    val acervo = Acervo(File(aparelho.pasta, "dados"))
+    val ajustes = GuardaAjustes(File(aparelho.pasta, "ajustes.json"))
+    val tocador = Tocador(aparelho::saida)
+    private val modelos = Modelos(File(aparelho.pasta, "modelos"))
+    private val escopo = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val _gravacao = MutableStateFlow<Gravacao?>(null)
+    val gravacao: StateFlow<Gravacao?> = _gravacao.asStateFlow()
+    private val _andamento = MutableStateFlow<Andamento?>(null)
+    val andamento: StateFlow<Andamento?> = _andamento.asStateFlow()
+    private val _importando = MutableStateFlow<Importando?>(null)
+    val importando: StateFlow<Importando?> = _importando.asStateFlow()
+    private val _recados = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    /** Frases curtas que a tela mostra uma vez. */
+    val recados: SharedFlow<String> = _recados.asSharedFlow()
+
+    private val fila = Channel<Unit>(Channel.CONFLATED)
+    @Volatile private var naVez: String? = null
+    @Volatile private var parar = false
+
+    init {
+        escopo.launch { for (x in fila) esvaziaFila() }
+        escopo.launch {
+            combine(_gravacao, _andamento, _importando) { g, a, i ->
+                when {
+                    g != null -> Trabalho.Gravando(false)
+                    a != null -> Trabalho.Processando(titulo(a.etapa), (a.fracao * 100).toInt() / 100f)
+                    i != null -> Trabalho.Processando("Importando ${i.nome}", (i.fracao * 100).toInt() / 100f)
+                    else -> null
+                }
+            }.distinctUntilChanged().collect(aparelho::trabalho)
+        }
+    }
+
+    fun recado(texto: String) { _recados.tryEmit(texto) }
+
+    // Gravação
+
+    fun grava(campanha: String, nome: String) {
+        if (_gravacao.value != null) return
+        tocador.pausa()
+        val s = Sessao(campanha = campanha, nome = nome, inicio = System.currentTimeMillis())
+        acervo.salva(s)
+        val g = Gravador(acervo.pastaSom(s.id), aparelho::microfone, aparelho.bateria)
+        _gravacao.value = Gravacao(s.id, g)
+        g.comeca()
+        escopo.launch { acompanha(s.id, g) }
+    }
+
+    private suspend fun acompanha(id: String, g: Gravador) {
+        var antes = emptySet<Aviso>()
+        val fim = g.estado.first { e ->
+            for (a in e.avisos - antes) aparelho.alerta(titulo(a), texto(a))
+            antes = e.avisos
+            e.parada != null
+        }
+        if (fim.segundos == 0.0) {
+            acervo.apaga(id)
+            recado(if (fim.parada == Parada.SemMicrofone) "O microfone não abriu. Veja se outro app está usando e se o Rolou tem permissão." else "Nada foi gravado.")
+        } else {
+            acervo.muda(id) { it.copy(segundos = fim.segundos, etapa = Etapa.Parada, aviso = if (fim.parada == Parada.DiscoCheio) "A gravação parou porque o espaço acabou. O que foi gravado está salvo." else null) }
+            if (fim.parada == Parada.DiscoCheio) aparelho.alerta("A gravação parou", "O espaço do aparelho acabou. O que foi gravado está salvo.")
+        }
+        _gravacao.value = null
+        if (fim.segundos > 0 && prontoParaTranscrever()) transcreve(id)
+    }
+
+    fun encerraGravacao() { _gravacao.value?.let { g -> escopo.launch { g.gravador.encerra() } } }
+
+    fun marcaGravacao() {
+        val g = _gravacao.value ?: return
+        marca(g.sessao, g.gravador.estado.value.segundos)
+    }
+
+    fun marca(sessao: String, segundos: Double) = acervo.muda(sessao) { it.copy(marcas = (it.marcas + segundos).sorted()) }
+
+    // Importação
+
+    fun importa(audio: AudioExterno, campanha: String) {
+        if (_importando.value != null) return recado("Espere a importação atual terminar.")
+        _importando.value = Importando(audio.nome, 0f)
+        escopo.launch {
+            val s = Sessao(campanha = campanha, nome = audio.nome, inicio = System.currentTimeMillis(), etapa = Etapa.Parada)
+            try {
+                acervo.importa(s) { pasta ->
+                    GravaBlocos(pasta).use { b -> audio.decodifica { som, f -> b.escreve(som); _importando.value = Importando(audio.nome, f) } }
+                }
+                recado("Áudio importado.")
+                if (prontoParaTranscrever()) transcreve(s.id)
+            } catch (e: Exception) {
+                recado("Não deu para importar ${audio.nome}. Veja se o arquivo é um áudio e se há espaço livre.")
+            } finally {
+                _importando.value = null
+            }
+        }
+    }
+
+    // Transcrição
+
+    private fun arquivos(a: Ajustes): List<Arquivo> = Modelo.Vozes.arquivos + when (a.motor) {
+        Motor.Preciso -> Modelo.Preciso.arquivos
+        Motor.Rapido -> Modelo.Rapido.arquivos
+        Motor.Api -> emptyList()
+    }
+
+    /** Bytes que faltam baixar para o motor escolhido. */
+    fun faltaBaixar(a: Ajustes = ajustes.atuais.value) = modelos.faltam(arquivos(a))
+
+    // Download grande só começa quando a pessoa pede: pode ser internet do celular.
+    private fun prontoParaTranscrever() = faltaBaixar() == 0L
+
+    fun transcreve(id: String) {
+        acervo.muda(id) { it.copy(etapa = Etapa.Fila, aviso = null) }
+        fila.trySend(Unit)
+    }
+
+    fun paraTranscricao(id: String) {
+        if (naVez == id) parar = true else acervo.muda(id) { it.copy(etapa = Etapa.Parada) }
+    }
+
+    /** O sistema mandou parar (limite de tempo do Android). O que foi feito fica salvo. */
+    fun paraTudo(motivo: String) {
+        parar = true
+        acervo.sessoes.value.filter { it.processando }.forEach { s -> acervo.muda(s.id) { it.copy(etapa = Etapa.Parada, aviso = motivo) } }
+    }
+
+    /** Baixa o modelo escolhido sem ter uma sessão na fila, para usar sem internet depois. */
+    fun baixaModelo() {
+        if (_andamento.value != null) return
+        escopo.launch {
+            parar = false
+            try {
+                baixa(null) { !parar }
+            } catch (e: Exception) {
+                recado(explica(e))
+            } finally {
+                _andamento.value = null
+            }
+        }
+    }
+
+    fun paraDownload() { parar = true }
+
+    private suspend fun esvaziaFila() {
+        while (true) {
+            // Gravar tem prioridade: o processador e a bateria são da gravação até ela acabar.
+            _gravacao.first { it == null }
+            val s = acervo.sessoes.value.filter { it.etapa == Etapa.Fila }.minByOrNull { it.inicio } ?: return
+            processa(s.id)
+        }
+    }
+
+    private fun processa(id: String) {
+        parar = false
+        naVez = id
+        val segue = { !parar && _gravacao.value == null }
+        val a = ajustes.atuais.value
+        try {
+            if (faltaBaixar(a) > 0) {
+                acervo.muda(id) { it.copy(etapa = Etapa.Baixando) }
+                baixa(id, segue)
+            }
+            val som = acervo.som(id)
+            val p = Processador(acervo.pasta(id), som)
+            if (segue() && !p.textoPronto) {
+                acervo.muda(id) { it.copy(etapa = Etapa.Transcrevendo) }
+                val andou = relogio(id, Etapa.Transcrevendo, som.segundos)
+                modelos.silero().use { voz ->
+                    val r = if (a.motor == Motor.Rapido) modelos.parakeet(aparelho.fios) else modelos.whisper(aparelho.fios) { glossario(id) }
+                    r.use { p.transcreve(Transcritor(som, it, voz), segue) { ate -> andou(ate); acervo.muda(id) { s -> s.copy(transcrito = ate) } } }
+                }
+            }
+            if (segue()) {
+                acervo.muda(id) { it.copy(etapa = Etapa.Vozes) }
+                modelos.vozes(aparelho.fios).use { p.separaVozes(it, segue, relogio(id, Etapa.Vozes, som.segundos)) }
+            }
+            if (segue()) {
+                acervo.salva(id, p.monta(glossario(id)))
+                acervo.muda(id) { it.copy(etapa = Etapa.Pronta, aviso = null) }
+                p.limpa()
+            } else {
+                // Parou por causa de uma gravação: volta para a fila e continua depois dela.
+                acervo.muda(id) { if (it.processando) it.copy(etapa = if (parar) Etapa.Parada else Etapa.Fila) else it }
+            }
+        } catch (e: Exception) {
+            acervo.muda(id) { it.copy(etapa = Etapa.Parada, aviso = explica(e)) }
+        } catch (e: OutOfMemoryError) {
+            acervo.muda(id) { it.copy(etapa = Etapa.Parada, aviso = SEM_MEMORIA) }
+        } finally {
+            naVez = null
+            _andamento.value = null
+        }
+    }
+
+    private fun baixa(id: String?, segue: () -> Boolean) {
+        val quais = arquivos(ajustes.atuais.value)
+        val andou = relogio(id, Etapa.Baixando, quais.sumOf { it.bytes }.toDouble())
+        modelos.baixa(quais, segue) { falta -> andou(quais.sumOf { it.bytes } - falta.toDouble()) }
+    }
+
+    private fun glossario(id: String): List<String> {
+        val campanha = acervo.sessoes.value.find { it.id == id }?.campanha
+        return acervo.campanhas.value.find { it.id == campanha }?.glossario.orEmpty()
+    }
+
+    /** Conta o tempo que falta pela velocidade desta rodada, que muda de aparelho para aparelho. */
+    private fun relogio(id: String?, etapa: Etapa, total: Double): (Double) -> Unit {
+        var primeiro: Pair<Double, Long>? = null
+        _andamento.value = Andamento(id, etapa, 0.0, total)
+        return { feito ->
+            val agora = System.nanoTime()
+            val (de, quando) = primeiro ?: (feito to agora).also { primeiro = it }
+            val passou = (agora - quando) / 1e9
+            val restam = if (feito > de && passou > 5) (total - feito) * passou / (feito - de) else null
+            _andamento.value = Andamento(id, etapa, feito, total, restam)
+        }
+    }
+
+    // Exclusão
+
+    fun apaga(id: String) {
+        if (_gravacao.value?.sessao == id) return
+        if (naVez == id) parar = true
+        if (tocador.estado.value.sessao == id) tocador.fecha()
+        escopo.launch {
+            // No Windows, um arquivo aberto por um instante impede a troca de nome da pasta.
+            for (i in 1..20) try { acervo.apaga(id); return@launch } catch (e: IOException) { Thread.sleep(100) }
+            recado("Não deu para apagar a sessão agora. Tente de novo.")
+        }
+    }
+}
+
+private const val SEM_MEMORIA = "Faltou memória para o modelo de fala. Feche outros apps ou use o modo Rápido em Ajustes."
+
+private fun explica(e: Exception) = when (e) {
+    is SemEspaco -> "Faltam ${tamanho(e.faltam)} de espaço para baixar o modelo de fala."
+    is IOException -> "A conexão caiu. O que já foi feito está salvo."
+    else -> if (e.message.orEmpty().contains("alloc", true)) SEM_MEMORIA else "Algo falhou neste trecho. O que já foi feito está salvo."
+}
+
+fun titulo(e: Etapa) = when (e) {
+    Etapa.Baixando -> "Baixando o modelo de fala"
+    Etapa.Vozes -> "Separando as vozes"
+    Etapa.Fila -> "Na fila"
+    else -> "Transcrevendo"
+}
+
+fun titulo(a: Aviso) = when (a) {
+    Aviso.BateriaBaixa -> "Bateria baixa"
+    Aviso.BateriaNoFim -> "Bateria no fim"
+    Aviso.PoucoEspaco -> "Pouco espaço"
+    Aviso.MicrofoneTomado -> "Outro app está com o microfone"
+    Aviso.MicrofoneCaiu -> "O microfone parou de responder"
+}
+
+fun texto(a: Aviso) = when (a) {
+    Aviso.BateriaBaixa -> "Ligue o carregador para não perder o fim da sessão."
+    Aviso.BateriaNoFim -> "O aparelho pode desligar a qualquer momento. O que foi gravado até aqui está salvo."
+    Aviso.PoucoEspaco -> "Cabe menos de meia hora de gravação. Libere espaço para continuar depois disso."
+    Aviso.MicrofoneTomado -> "Este trecho fica em silêncio. O som volta sozinho quando a ligação ou o outro app terminar."
+    Aviso.MicrofoneCaiu -> "O app está tentando de novo. O que já foi gravado está salvo."
+}
+
+/** Bytes em MB ou GB, com vírgula. */
+fun tamanho(bytes: Long): String = if (bytes < 950_000_000) "${(bytes + 500_000) / 1_000_000} MB" else "%.1f GB".format(java.util.Locale.forLanguageTag("pt-BR"), bytes / 1e9)

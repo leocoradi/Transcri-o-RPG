@@ -71,6 +71,13 @@ class FalaTest {
         assertEquals(listOf(null, null, null, "fim"), semRepeticao(List(3) { Trecho(it * 1.0, it + 1.0, "Obrigado.") } + Trecho(3.0, 4.0, "fim")).map { it.texto })
     }
 
+    @Test fun `frase duvidosa vira inaudivel e palavra duvidosa so ela`() {
+        fun ouve(vararg p: Pair<String, Double>) = comDuvida(p.map { Palavra(it.first, it.second) })
+        assertNull(ouve("Agora" to 0.3, "tu" to 0.2, "te" to 0.3, "ama." to 0.1))
+        assertEquals("O $INAUDIVEL caiu no poço.", ouve("O" to 0.9, "Oscar" to 0.1, "Pé" to 0.15, "caiu" to 0.9, "no" to 0.95, "poço." to 0.9))
+        assertEquals("tirou dezessete", ouve("tirou" to 0.5, "dezessete" to 0.45))
+    }
+
     @Test fun `nomes do glossario`() {
         val g = listOf("Kaelthar", "Vaelindra", "Grumbak", "Ysolde", "Pedra Rúnica", "Ferro-Velho", "Eldrin", "Thornhelm")
         assertEquals("O Kaelthar chamou a Vaelindra.", corrigeNomes("O Kailtar chamou a Vailindra.", g))

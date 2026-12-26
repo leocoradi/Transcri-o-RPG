@@ -6,7 +6,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class Campanha(val id: String = UUID.randomUUID().toString(), val nome: String, val glossario: List<String> = emptyList())
 
-enum class Etapa { Gravando, Fila, Transcrevendo, Vozes, Pronta }
+/** Parada: o áudio está salvo e a transcrição espera a pessoa pedir, porque nunca começou ou porque foi interrompida. */
+enum class Etapa { Gravando, Parada, Fila, Baixando, Transcrevendo, Vozes, Pronta }
 
 @Serializable
 data class Sessao(
@@ -19,9 +20,13 @@ data class Sessao(
     val etapa: Etapa = Etapa.Gravando,
     /** Segundos marcados durante a gravação ou a escuta. */
     val marcas: List<Double> = emptyList(),
-    /** O que deu errado na última tentativa, já em português para a tela. */
-    val erro: String? = null,
-)
+    /** Até onde a transcrição já foi, em segundos. */
+    val transcrito: Double = 0.0,
+    /** O que interrompeu a gravação ou a transcrição, já em português para a tela. */
+    val aviso: String? = null,
+) {
+    val processando get() = etapa in listOf(Etapa.Fila, Etapa.Baixando, Etapa.Transcrevendo, Etapa.Vozes)
+}
 
 @Serializable
 data class Pessoa(val id: Int, val nome: String? = null) { val rotulo get() = nome ?: "Pessoa $id" }

@@ -33,21 +33,26 @@ class Processador(private val pasta: File, private val som: Som) {
     private val texto = Diario(File(pasta, "texto.jsonl"))
     private val vozes = Diario(File(pasta, "vozes.jsonl"))
 
+    private fun feito() = texto.linhas().lastOrNull()?.let { json.decodeFromString<LinhaTexto>(it).proxima } ?: 0L
+    val textoPronto get() = feito() >= som.amostras
+
+    /** [andou] recebe até que segundo a transcrição chegou. */
     fun transcreve(transcritor: Transcritor, segue: () -> Boolean, andou: (Double) -> Unit) {
-        var pos = texto.linhas().lastOrNull()?.let { json.decodeFromString<LinhaTexto>(it).proxima } ?: 0L
+        var pos = feito()
         while (pos < som.amostras && segue()) {
-            andou(pos.toDouble() / som.amostras)
+            andou(pos.toDouble() / TAXA)
             val j = transcritor.janela(pos)
             texto.anota(json.encodeToString(LinhaTexto(j.trechos, j.proxima)))
             pos = j.proxima
         }
+        andou(pos.toDouble() / TAXA)
     }
 
     fun separaVozes(separa: SeparaVozes, segue: () -> Boolean, andou: (Double) -> Unit) {
         var bloco = vozes.linhas().size
         while (bloco * BLOCO_VOZES.toLong() < som.amostras && segue()) {
             val ini = bloco * BLOCO_VOZES.toLong()
-            andou(ini.toDouble() / som.amostras)
+            andou(ini.toDouble() / TAXA)
             vozes.anota(json.encodeToString(separa.ouve(som.leFloat(ini, BLOCO_VOZES), ini.toDouble() / TAXA)))
             bloco++
         }

@@ -2,6 +2,7 @@ package rolou.dados
 
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
@@ -22,7 +23,7 @@ internal fun File.gravaInteiro(texto: String) {
 }
 
 /** Campanhas e sessões em arquivos na pasta do app. Cada sessão é uma pasta, então apagar a pasta apaga tudo dela. */
-class Acervo(private val raiz: File) {
+class Acervo(raiz: File) {
     private val arquivoCampanhas = File(raiz, "campanhas.json")
     private val pastaSessoes = File(raiz, "sessoes")
     private val _campanhas: MutableStateFlow<List<Campanha>>
@@ -31,11 +32,15 @@ class Acervo(private val raiz: File) {
     val sessoes: StateFlow<List<Sessao>> get() = _sessoes.asStateFlow()
 
     init {
-        pastaSessoes.listFiles { f -> f.name.endsWith(APAGANDO) }.orEmpty().forEach { it.deleteRecursively() }
+        pastaSessoes.listFiles { f -> f.name.endsWith(APAGANDO) || f.name.endsWith(IMPORTANDO) }.orEmpty().forEach { it.deleteRecursively() }
         _campanhas = MutableStateFlow(if (arquivoCampanhas.exists()) json.decodeFromString(arquivoCampanhas.readText()) else emptyList())
         _sessoes = MutableStateFlow(
-            pastaSessoes.listFiles().orEmpty().mapNotNull { p ->
-                File(p, "sessao.json").takeIf { it.exists() }?.let { json.decodeFromString<Sessao>(it.readText()) }
+            pastaSessoes.listFiles { f -> f.isDirectory }.orEmpty().mapNotNull { p ->
+                // Ficha perdida ou estragada não pode esconder o áudio: a sessão aparece com outro nome.
+                runCatching { json.decodeFromString<Sessao>(File(p, "sessao.json").readText()) }.getOrElse {
+                    val segundos = som(p.name).segundos
+                    if (segundos == 0.0) null else Sessao(p.name, "", "Sessão recuperada", p.lastModified(), segundos, Etapa.Parada)
+                }
             }.map(::recupera).sortedByDescending { it.inicio },
         )
     }
@@ -44,10 +49,36 @@ class Acervo(private val raiz: File) {
     fun pastaSom(sessao: String) = File(pasta(sessao), "som")
     fun som(sessao: String) = Som(pastaSom(sessao))
 
-    /** O app fechou no meio da gravação: o que chegou ao disco vira uma sessão normal, pronta para transcrever. */
-    private fun recupera(s: Sessao): Sessao = when (s.etapa) {
-        Etapa.Gravando -> s.copy(etapa = Etapa.Fila, segundos = som(s.id).segundos).also(::escreve)
+    /**
+     * O app fechou no meio de alguma coisa: o que chegou ao disco continua valendo. A transcrição não recomeça sozinha,
+     * porque se foi ela que derrubou o app (falta de memória), ele cairia de novo a cada abertura.
+     */
+    private fun recupera(s: Sessao): Sessao = when {
+        s.etapa == Etapa.Gravando -> s.copy(etapa = Etapa.Parada, segundos = som(s.id).segundos, aviso = "A gravação parou antes do fim, porque o app foi fechado. O que foi gravado até ali está salvo.").also(::escreve)
+        s.processando -> s.copy(etapa = Etapa.Parada, aviso = "O app foi fechado durante a transcrição. O que foi feito está salvo.").also(::escreve)
         else -> s
+    }
+
+    /** Escreve o som de um arquivo de fora numa pasta provisória; só vira sessão quando termina. */
+    fun importa(s: Sessao, enche: (File) -> Unit) {
+        val p = File(pastaSessoes, s.id + IMPORTANDO)
+        try {
+            enche(File(p, "som"))
+            val segundos = Som(File(p, "som")).segundos
+            if (segundos == 0.0) throw IOException("O arquivo não tem áudio")
+            Files.move(p.toPath(), pasta(s.id).toPath(), ATOMIC_MOVE)
+            salva(s.copy(segundos = segundos))
+        } finally {
+            p.deleteRecursively()
+        }
+    }
+
+    @Synchronized
+    fun apagaCampanha(id: String) {
+        val novas = _campanhas.value.filter { it.id != id }
+        arquivoCampanhas.gravaInteiro(json.encodeToString(novas))
+        _campanhas.value = novas
+        _sessoes.value.filter { it.campanha == id }.forEach { salva(it.copy(campanha = "")) }
     }
 
     @Synchronized
@@ -74,7 +105,11 @@ class Acervo(private val raiz: File) {
     fun transcricao(sessao: String): Transcricao? =
         File(pasta(sessao), "transcricao.json").takeIf { it.exists() }?.let { json.decodeFromString(it.readText()) }
 
-    fun salva(sessao: String, t: Transcricao) = File(pasta(sessao), "transcricao.json").gravaInteiro(json.encodeToString(t))
+    /** Sessão apagada enquanto a transcrição terminava não volta ao disco. */
+    @Synchronized
+    fun salva(sessao: String, t: Transcricao) {
+        if (_sessoes.value.any { it.id == sessao }) File(pasta(sessao), "transcricao.json").gravaInteiro(json.encodeToString(t))
+    }
 
     /** Áudio, amostras, transcrição e resumos. A pasta some da lista antes de começar a apagar. */
     @Synchronized
@@ -86,5 +121,8 @@ class Acervo(private val raiz: File) {
         check(indo.deleteRecursively()) { "Parte dos arquivos não pôde ser apagada; o app tenta de novo quando abrir" }
     }
 
-    private companion object { const val APAGANDO = ".apagando" }
+    private companion object {
+        const val APAGANDO = ".apagando"
+        const val IMPORTANDO = ".importando"
+    }
 }

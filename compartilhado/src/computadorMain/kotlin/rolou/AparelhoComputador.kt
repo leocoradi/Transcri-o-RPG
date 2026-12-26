@@ -1,0 +1,87 @@
+package rolou
+
+import com.sun.jna.Function
+import com.sun.jna.Memory
+import com.sun.jna.platform.win32.Kernel32
+import com.sun.jna.platform.win32.WinBase
+import java.awt.Toolkit
+import java.io.File
+import java.net.NetworkInterface
+import kotlin.concurrent.thread
+import kotlinx.coroutines.flow.MutableStateFlow
+import rolou.audio.Bateria
+import rolou.audio.Microfone
+import rolou.audio.Saida
+
+private enum class Sistema { Windows, Mac, Linux }
+
+private val SISTEMA = System.getProperty("os.name").lowercase().let { if (it.startsWith("win")) Sistema.Windows else if ("mac" in it) Sistema.Mac else Sistema.Linux }
+
+class AparelhoComputador : Aparelho {
+    override val pasta: File = when (SISTEMA) {
+        Sistema.Windows -> File(System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"), "Rolou")
+        Sistema.Mac -> File(System.getProperty("user.home"), "Library/Application Support/Rolou")
+        Sistema.Linux -> File(System.getenv("XDG_DATA_HOME") ?: (System.getProperty("user.home") + "/.local/share"), "rolou")
+    }
+    // Metade dos núcleos que o sistema mostra: os outros costumam ser virtuais e não aceleram os modelos.
+    override val fios = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 8)
+
+    @Volatile private var carga: Int? = null
+    override val bateria = Bateria { carga }
+    override val internet = MutableStateFlow(temRede())
+
+    init {
+        thread(name = "sentinela", isDaemon = true) {
+            var volta = 0
+            while (true) {
+                internet.value = temRede()
+                if (volta++ % 6 == 0) carga = runCatching(::cargaDaBateria).getOrNull()
+                Thread.sleep(10_000)
+            }
+        }
+    }
+
+    override fun microfone(): Microfone = MicrofoneDoComputador()
+    override fun saida(): Saida = SaidaDoComputador()
+    override fun alerta(titulo: String, texto: String) = Toolkit.getDefaultToolkit().beep()
+
+    // Sem isto o computador dorme por falta de uso no meio de uma transcrição longa.
+    private var acordado: AutoCloseable? = null
+
+    @Synchronized
+    override fun trabalho(t: Trabalho?) {
+        if (t == null) { acordado?.close(); acordado = null } else if (acordado == null) acordado = runCatching(::ficaAcordado).getOrNull()
+    }
+
+    private fun ficaAcordado(): AutoCloseable {
+        if (SISTEMA == Sistema.Windows) {
+            // O pedido vale enquanto a thread que o fez existir.
+            val t = thread(name = "acordado", isDaemon = true) {
+                Kernel32.INSTANCE.SetThreadExecutionState(WinBase.ES_CONTINUOUS or WinBase.ES_SYSTEM_REQUIRED)
+                runCatching { Thread.sleep(Long.MAX_VALUE) }
+            }
+            return AutoCloseable { t.interrupt() }
+        }
+        val eu = ProcessHandle.current().pid().toString()
+        val p = if (SISTEMA == Sistema.Mac) ProcessBuilder("caffeinate", "-i", "-w", eu)
+        else ProcessBuilder("systemd-inhibit", "--what=idle:sleep", "--who=Rolou", "--why=Gravando ou transcrevendo", "tail", "--pid=$eu", "-f", "/dev/null")
+        return p.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start().let { AutoCloseable { it.destroy() } }
+    }
+}
+
+private fun temRede() = runCatching { NetworkInterface.networkInterfaces().anyMatch { it.isUp && !it.isLoopback && it.inetAddresses.hasMoreElements() } }.getOrDefault(true)
+
+/** Carga em %, ou null na tomada ou sem bateria. */
+private fun cargaDaBateria(): Int? = when (SISTEMA) {
+    // SYSTEM_POWER_STATUS: o byte 0 diz se está na tomada (0 é não) e o byte 2 é a carga (255 é desconhecida, -1 aqui).
+    Sistema.Windows -> Memory(12).let { s ->
+        val leu = Function.getFunction("kernel32", "GetSystemPowerStatus").invokeInt(arrayOf(s)) != 0
+        if (leu && s.getByte(0).toInt() == 0) s.getByte(2).toInt().takeIf { it in 0..100 } else null
+    }
+    Sistema.Mac -> bateriaDoMac(ProcessBuilder("pmset", "-g", "batt").start().inputStream.bufferedReader().use { it.readText() })
+    Sistema.Linux -> File("/sys/class/power_supply").listFiles { f -> f.name.startsWith("BAT") }.orEmpty().firstOrNull()?.let { b ->
+        if (File(b, "status").readText().trim() == "Discharging") File(b, "capacity").readText().trim().toInt() else null
+    }
+}
+
+internal fun bateriaDoMac(saida: String): Int? = if ("'Battery Power'" in saida) Regex("(\\d+)%").find(saida)?.groupValues?.get(1)?.toInt() else null

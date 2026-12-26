@@ -1,7 +1,6 @@
 package rolou.audio
 
 import java.io.File
-import java.io.IOException
 import java.io.RandomAccessFile
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -82,11 +81,33 @@ class GravacaoTest {
         assertTrue(Som(pasta).segundos > 10)
     }
 
-    @Test fun `microfone que cai no meio guarda o que gravou`() {
-        val g = Gravador(pasta, { Falso(TAXA * 5, noFim = { throw IOException("caiu") }) }, { null }, { Long.MAX_VALUE / 4 })
+    @Test fun `microfone que cai no meio volta sozinho e nada se perde`() {
+        var vezes = 0
+        val g = Gravador(pasta, {
+            when (++vezes) {
+                1 -> Falso(TAXA * 5, noFim = { throw SemMicrofone("caiu") })
+                in 2..6 -> throw SemMicrofone("ainda fora")
+                else -> Falso(TAXA * 3)
+            }
+        }, { null }, { Long.MAX_VALUE / 4 }, espera = 5)
         g.comeca()
-        assertEquals(Parada.MicrofoneCaiu, g.espera { it.parada != null }.parada)
-        assertEquals(TAXA * 5L, Som(pasta).amostras)
+        g.espera { Aviso.MicrofoneCaiu in it.avisos }
+        g.espera { it.segundos == 8.0 && it.avisos.isEmpty() }
+        g.encerra()
+        assertEquals(Parada.Pedida, g.estado.value.parada)
+        assertEquals(TAXA * 8L, Som(pasta).amostras)
+    }
+
+    @Test fun `microfone que nunca abre desiste e diz por que`() {
+        val g = Gravador(pasta, { throw SemMicrofone("negado") }, { null }, { Long.MAX_VALUE / 4 }, espera = 5)
+        g.comeca()
+        assertEquals(Parada.SemMicrofone, g.espera { it.parada != null }.parada)
+    }
+
+    @Test fun `disco que falha ao escrever encerra com aviso`() {
+        val g = Gravador(pasta, { pasta.deleteRecursively(); Falso(TAXA * 5) }, { null }, { Long.MAX_VALUE / 4 })
+        g.comeca()
+        assertEquals(Parada.DiscoCheio, g.espera { it.parada != null }.parada)
     }
 
     @Test fun `avisa ligacao, bateria e espaco`() {

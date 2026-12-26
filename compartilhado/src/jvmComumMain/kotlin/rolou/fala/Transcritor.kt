@@ -1,6 +1,5 @@
 package rolou.fala
 
-import kotlin.math.sqrt
 import kotlinx.serialization.Serializable
 import rolou.audio.Som
 import rolou.audio.TAXA

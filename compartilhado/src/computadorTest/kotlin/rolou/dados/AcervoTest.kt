@@ -1,11 +1,14 @@
 package rolou.dados
 
 import java.io.File
+import java.io.IOException
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import rolou.audio.GravaBlocos
 import rolou.audio.TAXA
@@ -21,8 +24,44 @@ class AcervoTest {
         a.salva(s)
         GravaBlocos(a.pastaSom(s.id)).escreve(ShortArray(TAXA * 70))
         val volta = Acervo(raiz).sessoes.value.single()
-        assertEquals(Etapa.Fila, volta.etapa)
+        assertEquals(Etapa.Parada, volta.etapa)
         assertEquals(70.0, volta.segundos)
+        assertNotNull(volta.aviso)
+    }
+
+    @Test fun `transcricao interrompida nao recomeca sozinha`() {
+        val a = Acervo(raiz)
+        a.salva(Sessao(id = "x", campanha = "c", nome = "x", inicio = 1, etapa = Etapa.Vozes))
+        assertEquals(Etapa.Parada, Acervo(raiz).sessoes.value.single().etapa)
+    }
+
+    @Test fun `ficha estragada nao esconde o audio`() {
+        val a = Acervo(raiz)
+        a.salva(Sessao(id = "x", campanha = "c", nome = "x", inicio = 1, etapa = Etapa.Pronta))
+        GravaBlocos(a.pastaSom("x")).use { it.escreve(ShortArray(TAXA)) }
+        File(raiz, "sessoes/x/sessao.json").writeText("{")
+        File(raiz, "sessoes/lixo").mkdirs()
+        val volta = Acervo(raiz).sessoes.value.single()
+        assertEquals("Sessão recuperada" to 1.0, volta.nome to volta.segundos)
+    }
+
+    @Test fun `importacao so vira sessao quando termina`() {
+        val a = Acervo(raiz)
+        val s = Sessao(campanha = "", nome = "audio", inicio = 1, etapa = Etapa.Parada)
+        assertFailsWith<IllegalStateException> { a.importa(s) { p -> GravaBlocos(p).use { it.escreve(ShortArray(10)) }; error("arquivo ruim") } }
+        assertFailsWith<IOException> { a.importa(s) { it.mkdirs() } }
+        assertEquals(emptyList(), File(raiz, "sessoes").list()!!.toList())
+        a.importa(s) { p -> GravaBlocos(p).use { it.escreve(ShortArray(TAXA * 2)) } }
+        assertEquals(2.0, Acervo(raiz).sessoes.value.single().segundos)
+    }
+
+    @Test fun `apagar a campanha solta as sessoes`() {
+        val a = Acervo(raiz)
+        a.salva(Campanha(id = "c", nome = "Véu"))
+        a.salva(Sessao(id = "x", campanha = "c", nome = "x", inicio = 1, etapa = Etapa.Pronta))
+        a.apagaCampanha("c")
+        assertEquals("", Acervo(raiz).sessoes.value.single().campanha)
+        assertEquals(emptyList(), Acervo(raiz).campanhas.value)
     }
 
     @Test fun `apagar tira audio, texto e a sessao da lista`() {
@@ -33,7 +72,9 @@ class AcervoTest {
         GravaBlocos(a.pastaSom(s.id)).use { it.escreve(ShortArray(10)) }
         a.apaga(s.id)
         assertEquals(emptyList(), a.sessoes.value)
-        assertEquals(emptyList(), File(raiz, "sessoes").list()!!.toList())
+        a.muda(s.id) { it.copy(nome = "volta") }
+        a.salva(s.id, Transcricao())
+        assertEquals(emptyList(), File(raiz, "sessoes").list()!!.toList(), "nada volta ao disco depois de apagada")
     }
 
     @Test fun `arquivo novo pela metade nao estraga o antigo`() {
