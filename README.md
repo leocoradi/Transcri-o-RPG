@@ -49,6 +49,8 @@ Para trocar de versão, feche o app, apague a pasta e extraia a nova. As sessõe
 
 No Ubuntu 24.04 ou mais novo, baixe o `.deb` e rode `sudo apt install ./` seguido do nome do arquivo.
 
+No notebook, grave com a tampa aberta e, se der, ligado na tomada. Com a tampa fechada ele dorme, e a gravação é interrompida. No Windows, a tela fica acesa enquanto grava.
+
 As sessões ficam em `%LOCALAPPDATA%\Rolou` no Windows, em `~/Library/Application Support/Rolou` no macOS e em `~/.local/share/rolou` no Linux. Desinstalar o app não apaga essa pasta.
 
 ## Montar o app do computador
@@ -86,9 +88,10 @@ Este caminho foi testado no Linux com o Qwen3.5 de 4 bilhões de parâmetros. O 
 
 ```sh
 ./gradlew :compartilhado:computadorTest
+./gradlew :compartilhado:lintAndroidMain
 ```
 
-Cobre gravação em blocos e recuperação, junção da transcrição, vozes, exportação, chaves, envio à LLM com um servidor local e as telas. Para medir o acerto da transcrição em um áudio seu, veja o fim de `docs/fase-3-teste-tecnico.md`.
+O primeiro comando cobre gravação em blocos e recuperação, junção da transcrição, vozes, exportação, chaves, envio à LLM com um servidor local e as telas. O segundo procura chamadas que só existem em Android mais novo que o 8: elas passam nos testes do computador e fecham o app em celular antigo. Para medir o acerto da transcrição em um áudio seu, veja o fim de `docs/fase-3-teste-tecnico.md`.
 
 ## Pastas
 

@@ -83,7 +83,7 @@ fun PedidoLlm(rolou: Rolou, s: Sessao, t: Transcricao, f: Funcao, como: Situacao
             }
             Barra(andando.fracao, if (resumo) "Resumo narrativo" else "Revisão da transcrição")
             var parando by remember { mutableStateOf(false) }
-            Detalhe(if (parando && !local) "Para quando a resposta desta parte chegar, porque ela já foi enviada." else "Pode apagar a tela. Cada parte que volta fica salva.")
+            Detalhe(if (parando && !local) "Para quando a resposta desta parte chegar, porque ela já foi enviada." else "${rolou.aparelho.dicaDeTela} Cada parte que volta fica salva.")
             Botao(if (parando) "Parando" else "Parar por enquanto", { parando = true; rolou.envios.para() }, tipo = Tipo.Contorno, ligado = !parando)
         }
         uso == null -> {

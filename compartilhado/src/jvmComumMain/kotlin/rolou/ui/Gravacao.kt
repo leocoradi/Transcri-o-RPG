@@ -171,7 +171,7 @@ fun TelaGravando(rolou: Rolou, nav: Navegacao) {
                 )
             }
         }
-        if (!estado.pausado) item { Detalhe("Pode apagar a tela. A gravação continua.", Modifier.fillMaxWidth(), TextAlign.Center) }
+        if (!estado.pausado) item { Detalhe("${rolou.aparelho.dicaDeTela} A gravação continua.", Modifier.fillMaxWidth(), TextAlign.Center) }
     }
     if (encerrar) Folha("Encerrar a gravação?", { encerrar = false }) {
         Text("O áudio gravado até aqui, ${duracao(estado.segundos)}, fica salvo neste aparelho.")

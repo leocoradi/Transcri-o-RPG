@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.compose)
     alias(libs.plugins.android.kmp)
+    alias(libs.plugins.android.lint)
 }
 
 interface Arquivos { @get:Inject val abre: ArchiveOperations }

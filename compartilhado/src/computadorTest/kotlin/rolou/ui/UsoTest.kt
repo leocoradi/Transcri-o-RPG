@@ -90,6 +90,15 @@ class UsoTest {
         assertEquals(s, Rolou(AparelhoFalso(pasta)).acervo.sessoes.value.first(), "o que está em disco é o que estava na tela")
     }
 
+    @Test fun `quem acabou de instalar consegue gravar`() {
+        // No computador a pasta do app só passa a existir na primeira abertura.
+        cena(Rolou(AparelhoFalso(pasta.resolve("novo/rolou"))), listOf(Tela.Sessoes, Tela.Nova)) {
+            aparece("Bateria em 82%")
+            toca("Todo mundo concordou")
+            onNodeWithText("Começar a gravar").assertIsEnabled()
+        }
+    }
+
     @Test fun `gravacao que termina com o disco cheio aparece na lista`() {
         val r = comSessoes(pasta)
         r.grava("c1", "Sem espaço")

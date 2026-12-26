@@ -27,6 +27,8 @@ interface Aparelho {
     fun saida(): Saida
     /** Se dá para usar uma LLM que roda aqui mesmo, pelo Ollama. */
     val temOllama: Boolean get() = false
+    /** O que a pessoa pode fazer enquanto o app trabalha. */
+    val dicaDeTela: String get() = "Pode apagar a tela."
     /** Mantém o app vivo enquanto houver trabalho; null quando acaba. */
     fun trabalho(t: Trabalho?)
     /** Aviso que precisa ser notado com a tela apagada. */

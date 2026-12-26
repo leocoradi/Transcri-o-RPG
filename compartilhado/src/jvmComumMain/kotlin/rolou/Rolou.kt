@@ -71,6 +71,11 @@ data class Importando(val nome: String, val fracao: Float)
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class Rolou(val aparelho: Aparelho, endereco: (Provedor) -> String = Provedor::endereco) {
+    init {
+        // Na primeira vez no computador a pasta não existe, e o Java responde zero de espaço livre para pasta que não existe.
+        check(aparelho.pasta.isDirectory || aparelho.pasta.mkdirs()) { "Não consegui criar a pasta do app" }
+    }
+
     val acervo = Acervo(File(aparelho.pasta, "dados"))
     val ajustes = GuardaAjustes(File(aparelho.pasta, "ajustes.json"))
     val tocador = Tocador(aparelho::saida)

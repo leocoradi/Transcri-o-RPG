@@ -1,5 +1,6 @@
 package rolou
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationChannel
@@ -40,6 +41,7 @@ private const val COFRE = "AndroidKeyStore"
 private const val CHAVE_MESTRA = "rolou"
 
 /** [icone] é o desenho de uma cor só que o Android põe na barra de cima. */
+@SuppressLint("MissingPermission") // O manifesto do módulo android declara a permissão de ver a rede.
 class AparelhoAndroid(private val app: Application, internal val icone: Int) : Aparelho {
     internal val trabalhando = MutableStateFlow<Trabalho?>(null)
     /** Chamado quando o Android encerra o tempo de trabalho em segundo plano. */

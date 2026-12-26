@@ -121,7 +121,8 @@ class Whisper(pasta: File, prefixo: String, fios: Int, private val nomes: () -> 
             if (e.token == fim) break
             saida += e
             // A frase que entrou em laço sai inteira: o Transcritor ouve de novo a partir do começo dela.
-            if (emLaco(saida.map { it.token })) { while (saida.last().token < marca0) saida.removeLast(); break }
+            // removeLast() aqui viraria o do Java 21, que só existe do Android 15 em diante.
+            if (emLaco(saida.map { it.token })) { while (saida.last().token < marca0) saida.removeAt(saida.lastIndex); break }
             tokens = listOf(e.token)
         }
         return saida

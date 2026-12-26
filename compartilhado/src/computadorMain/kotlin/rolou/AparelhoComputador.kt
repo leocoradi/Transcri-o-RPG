@@ -64,6 +64,7 @@ class AparelhoComputador : Aparelho {
     }
 
     override val temOllama = true
+    override val dicaDeTela = "Pode minimizar a janela, mas deixe a tampa do notebook aberta."
 
     override fun microfone(): Microfone = MicrofoneDoComputador()
     override fun saida(): Saida = SaidaDoComputador()
@@ -81,19 +82,25 @@ class AparelhoComputador : Aparelho {
         SecretKeySpec(Base64.getDecoder().decode(guardada), "AES")
     }
 
-    // Sem isto o computador dorme por falta de uso no meio de uma transcrição longa.
-    private var acordado: AutoCloseable? = null
+    // Sem isto o computador dorme por falta de uso no meio de um trabalho longo. O primeiro valor diz se o pedido foi feito para gravar.
+    private var acordado: Pair<Boolean, AutoCloseable>? = null
 
     @Synchronized
     override fun trabalho(t: Trabalho?) {
-        if (t == null) { acordado?.close(); acordado = null } else if (acordado == null) acordado = runCatching(::ficaAcordado).getOrNull()
+        val gravando = t is Trabalho.Gravando
+        if (t != null && acordado?.first == gravando) return
+        acordado?.second?.close()
+        acordado = if (t == null) null else runCatching { gravando to ficaAcordado(gravando) }.getOrNull()
     }
 
-    private fun ficaAcordado(): AutoCloseable {
+    private fun ficaAcordado(gravando: Boolean): AutoCloseable {
         if (SISTEMA == Sistema.Windows) {
+            // Na bateria, muitos notebooks derrubam este pedido 5 minutos depois do prazo de dormir, salvo se a tela ficar acesa.
+            // A transcrição continua de onde parou quando eles acordam; a gravação perderia a sessão, e por isso segura a tela.
+            val estado = WinBase.ES_CONTINUOUS or WinBase.ES_SYSTEM_REQUIRED or if (gravando) WinBase.ES_DISPLAY_REQUIRED else 0
             // O pedido vale enquanto a thread que o fez existir.
             val t = thread(name = "acordado", isDaemon = true) {
-                Kernel32.INSTANCE.SetThreadExecutionState(WinBase.ES_CONTINUOUS or WinBase.ES_SYSTEM_REQUIRED)
+                Kernel32.INSTANCE.SetThreadExecutionState(estado)
                 runCatching { Thread.sleep(Long.MAX_VALUE) }
             }
             return AutoCloseable { t.interrupt() }

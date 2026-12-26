@@ -191,8 +191,8 @@ private fun LazyListScope.processando(rolou: Rolou, s: Sessao, a: Andamento?) {
                 when {
                     gravacao != null -> "Espera a gravação atual terminar. O que foi feito está salvo."
                     a == null -> "Começa quando a sessão anterior terminar."
-                    a.restamSegundos == null -> "Calculando quanto falta. Pode apagar a tela."
-                    else -> "Faltam cerca de ${duracao(maxOf(60.0, a.restamSegundos))} nesta etapa. Pode apagar a tela."
+                    a.restamSegundos == null -> "Calculando quanto falta. ${rolou.aparelho.dicaDeTela}"
+                    else -> "Faltam cerca de ${duracao(maxOf(60.0, a.restamSegundos))} nesta etapa. ${rolou.aparelho.dicaDeTela}"
                 },
             )
         }
