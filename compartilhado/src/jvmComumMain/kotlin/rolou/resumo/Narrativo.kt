@@ -17,7 +17,7 @@ import rolou.llm.objeto
 
 /** Os assuntos do resumo narrativo, na ordem da tela. [pede] vai para a LLM. */
 enum class Assunto(internal val campo: String, val titulo: String, internal val pede: String, internal val comNome: Boolean = false) {
-    Acontecimentos("acontecimentos", "Acontecimentos", "O que aconteceu na história nestas falas, na ordem. Uma frase curta para cada acontecimento."),
+    Acontecimentos("acontecimentos", "Acontecimentos", "O que aconteceu na história nestas falas, na ordem, para quem quer lembrar a sessão. Junte a cena inteira em uma ou duas frases: um acontecimento costuma cobrir umas 20 falas, e o passo que não mudou nada fica de fora."),
     Npcs("npcs", "NPCs", "Personagens que não são dos jogadores: o nome e uma frase sobre quem é e o que fez.", true),
     LugaresEItens("lugares_e_itens", "Lugares e itens", "Lugares visitados ou citados e objetos que importam na história: o nome e uma frase sobre cada um.", true),
     Decisoes("decisoes", "Decisões", "O que o grupo decidiu fazer nestas falas."),

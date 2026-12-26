@@ -68,6 +68,8 @@ Três deles têm acesso grátis:
 
 O `qwen4` pede cerca de 24 GB de memória livre. Com 16 GB, baixe o `qwen3.5`, de 6,6 GB, e escreva esse nome no campo *Modelo*. O texto não sai do computador: o app recusa os modelos do Ollama que rodam nos servidores dele, os de nome terminado em `cloud`. O Ollama consulta ollama.com sozinho para ver que modelos existem, sem mandar o seu texto. Com a variável de ambiente `OLLAMA_NO_CLOUD=1` ele desliga essa consulta e os modelos de fora.
 
+Este caminho foi testado no Linux com o Qwen3.5 de 4 bilhões de parâmetros. O `qwen4` ainda não rodou com o app, porque a máquina de teste tem 16 GB. Sem placa de vídeo, o modelo de teste escreveu cerca de 5 tokens por segundo.
+
 ## Testar
 
 ```sh

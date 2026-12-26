@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -51,6 +53,9 @@ fun TelaSessoes(rolou: Rolou, nav: Navegacao) {
     val importa = escolheAudio { rolou.importa(it, sessoes.firstOrNull()?.campanha.orEmpty()) }
     val grava = { nav.mostra(if (gravacao == null) Tela.Nova else Tela.Gravando) }
     val vazio = sessoes.isEmpty() && importando == null
+    val lista = rememberLazyListState()
+    // O progresso fica no alto, e quem importou pode estar no meio da lista.
+    LaunchedEffect(importando != null) { if (importando != null) lista.scrollToItem(0) }
 
     Moldura(
         "Sessões",
@@ -62,6 +67,7 @@ fun TelaSessoes(rolou: Rolou, nav: Navegacao) {
                 Text(if (gravacao == null) "Gravar" else "Gravando", style = MaterialTheme.typography.titleSmall)
             }
         }),
+        lista = lista,
     ) {
         if (vazio) {
             item {
@@ -78,7 +84,8 @@ fun TelaSessoes(rolou: Rolou, nav: Navegacao) {
         }
         val grupos = sessoes.groupBy { s -> campanhas.find { it.id == s.campanha } }
         for ((campanha, dela) in grupos.entries.sortedBy { it.key == null }) {
-            item(campanha?.id ?: "sem") { Secao(campanha?.nome ?: "Sem campanha") }
+            // Sem chave: com ela, a lista no começo se prende ao título, e o aviso que entra em cima fica escondido.
+            item { Secao(campanha?.nome ?: "Sem campanha") }
             items(dela, { it.id }) { s -> CartaoSessao(s, andamento.takeIf { it?.sessao == s.id }, Tela.Sessao(s.id) in nav.pilha) { nav.mostra(if (s.etapa == Etapa.Gravando) Tela.Gravando else Tela.Sessao(s.id)) } }
         }
     }

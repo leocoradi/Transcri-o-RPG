@@ -58,6 +58,12 @@ internal fun montaTranscricao(trechos: List<Trecho>, turnos: List<Turno>, glossa
     val comuns = comuns(trechos.mapNotNull { it.texto })
     val falas = trechos.sortedBy { it.ini }.map { t ->
         Fala(t.ini, t.fim, t.texto?.let { corrigeNomes(it, glossario, comuns) }, quemFalou(t.ini, t.fim, turnos))
+    }.fold(mutableListOf<Fala>()) { juntas, f ->
+        // [inaudível] atrás de [inaudível], da mesma pessoa, é um só: um laço do modelo chega a render vinte seguidos.
+        val antes = juntas.lastOrNull()
+        if (antes != null && antes.texto == null && f.texto == null && antes.pessoa == f.pessoa && f.ini - antes.fim < 1) juntas[juntas.lastIndex] = antes.copy(fim = maxOf(antes.fim, f.fim))
+        else juntas += f
+        juntas
     }
     // Só quem ficou com alguma fala entra, renumerado por ordem de aparição.
     val ordem = falas.mapNotNull { it.pessoa }.distinct().withIndex().associate { (i, p) -> p to i + 1 }

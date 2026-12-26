@@ -2,6 +2,7 @@ package rolou.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,31 +70,29 @@ import rolou.tema.LocalCoresRolou
 
 private class Exibida(val indice: Int, val fala: Fala, val marcada: Boolean, val achados: List<IntRange>)
 
-/** O que a pessoa procura na transcrição: [busca] null é a busca fechada. */
-class Filtro(val busca: String?, val buscou: (String?) -> Unit, val soMarcados: Boolean, val marcou: (Boolean) -> Unit)
+/** Fica preso no alto da tela: dentro da lista, só apareceria com ela no começo. */
+@Composable
+fun CampoDeBusca(busca: String, buscou: (String?) -> Unit) {
+    val foco = remember { FocusRequester() }
+    LaunchedEffect(Unit) { foco.requestFocus() }
+    Box(Modifier.fillMaxWidth().padding(Espaco.e4, Espaco.e2), Alignment.Center) {
+        OutlinedTextField(
+            busca, buscou, Modifier.widthIn(max = 640.dp).fillMaxWidth().focusRequester(foco), label = { Text("Buscar na transcrição") }, singleLine = true, shape = MaterialTheme.shapes.small,
+            trailingIcon = { BotaoIcone(Res.drawable.close, "Fechar busca", { buscou(null) }) },
+        )
+    }
+}
 
-fun LazyListScope.abaTranscricao(rolou: Rolou, s: Sessao, t: Transcricao, filtro: Filtro, corrige: (Transcricao) -> Unit) {
-    val busca = filtro.busca
-    val procura = busca?.trim().orEmpty()
+fun LazyListScope.abaTranscricao(rolou: Rolou, s: Sessao, t: Transcricao, procura: String, soMarcados: Boolean, marcou: (Boolean) -> Unit, corrige: (Transcricao) -> Unit) {
     val marcadas = s.marcas.mapTo(HashSet()) { t.falaEm(it).coerceAtLeast(0) }
     val linhas = t.falas.mapIndexedNotNull { i, f ->
         val achados = if (procura.isEmpty()) emptyList() else acha(f.texto.orEmpty(), procura)
-        if (procura.isNotEmpty() && achados.isEmpty() || filtro.soMarcados && i !in marcadas) null else Exibida(i, f, i in marcadas, achados)
+        if (procura.isNotEmpty() && achados.isEmpty() || soMarcados && i !in marcadas) null else Exibida(i, f, i in marcadas, achados)
     }
-    if (busca != null) item("busca") {
-        val foco = remember { FocusRequester() }
-        LaunchedEffect(Unit) { foco.requestFocus() }
-        Column(verticalArrangement = Arrangement.spacedBy(Espaco.e2)) {
-            OutlinedTextField(
-                busca, filtro.buscou, Modifier.fillMaxWidth().focusRequester(foco), label = { Text("Buscar na transcrição") }, singleLine = true, shape = MaterialTheme.shapes.small,
-                trailingIcon = { BotaoIcone(Res.drawable.close, "Fechar busca", { filtro.buscou(null) }) },
-            )
-            Detalhe(if (procura.isEmpty()) "Digite um nome ou uma palavra" else quantos(linhas.size, "trecho", "trechos"), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        }
-    }
-    item("filtro") { Marcar("Só momentos marcados", filtro.soMarcados, filtro.marcou) }
+    if (procura.isNotEmpty()) item("achados") { Detalhe(quantos(linhas.size, "trecho", "trechos"), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+    item("filtro") { Marcar("Só momentos marcados", soMarcados, marcou) }
     if (linhas.isEmpty()) item("nada") {
-        if (procura.isEmpty() && filtro.soMarcados) Vazio(Res.drawable.bookmark, "Nenhum momento marcado", "Marque durante a gravação ou pelo botão embaixo, enquanto ouve.")
+        if (procura.isEmpty() && soMarcados) Vazio(Res.drawable.bookmark, "Nenhum momento marcado", "Marque durante a gravação ou pelo botão embaixo, enquanto ouve.")
         else if (procura.isEmpty()) Vazio(Res.drawable.search, "Nenhuma fala neste áudio", "O app não encontrou voz para transcrever.")
         else Vazio(Res.drawable.search, "Nada encontrado", "Confira a grafia ou procure um trecho do nome.")
     }

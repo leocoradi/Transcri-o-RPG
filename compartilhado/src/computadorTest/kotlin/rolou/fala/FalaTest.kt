@@ -11,6 +11,7 @@ import kotlin.test.assertTrue
 import rolou.audio.GravaBlocos
 import rolou.audio.Som
 import rolou.audio.TAXA
+import rolou.dados.Fala
 
 class FalaTest {
     private val pasta = createTempDirectory("rolou").toFile()
@@ -196,5 +197,17 @@ class FalaTest {
         )
         assertEquals(listOf("a" to 1, "b" to 2, null to null), r.falas.map { it.texto to it.pessoa })
         assertEquals(listOf("Pessoa 1", "Pessoa 2"), r.pessoas.map { it.rotulo })
+    }
+
+    @Test fun `inaudivel em sequencia vira um so, sem misturar pessoas nem engolir a pausa`() {
+        val laco = List(17) { Trecho(3.0, 3.0, null) }
+        val r = montaTranscricao(
+            listOf(Trecho(0.0, 1.8, null), Trecho(2.0, 2.8, null)) + laco + listOf(Trecho(3.2, 5.0, "Eu desço."), Trecho(5.0, 6.0, null), Trecho(9.0, 10.0, null), Trecho(10.0, 12.0, null)),
+            listOf(Turno(0.0, 10.0, 1), Turno(10.0, 12.0, 2)), emptyList(),
+        )
+        assertEquals(
+            listOf(Fala(0.0, 3.0, null, 1), Fala(3.2, 5.0, "Eu desço.", 1), Fala(5.0, 6.0, null, 1), Fala(9.0, 10.0, null, 1), Fala(10.0, 12.0, null, 2)),
+            r.falas,
+        )
     }
 }

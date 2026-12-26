@@ -2,10 +2,13 @@ package rolou.ui
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -14,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import kotlin.io.path.createTempDirectory
@@ -23,9 +27,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import rolou.Importando
 import rolou.Rolou
 import rolou.dados.Etapa
+import rolou.dados.Fala
 import rolou.dados.Motor
+import rolou.dados.Pessoa
+import rolou.dados.Transcricao
 import rolou.dados.recusa
 import rolou.llm.Funcao
 import rolou.llm.Provedor
@@ -124,6 +132,40 @@ class UsoTest {
         assertEquals(6, t.falas[1].pessoa)
         assertEquals(2, t.falas[6].pessoa, "a outra fala da Pessoa 2 não muda")
         assertEquals(6, r.acervo.sessoes.value.first { it.id == "s1" }.pessoas)
+    }
+
+    @Test fun `com a lista rolada, a busca aparece, mostra desde o primeiro achado e fecha onde estava`() {
+        val r = comSessoes(pasta)
+        r.acervo.salva("s1", Transcricao((1..5).map { Pessoa(it) }, List(80) { Fala(it.toDouble(), it + 1.0, if (it % 8 == 5) "O sino tocou $it vezes." else "Fala número $it.", 1 + it % 5) }))
+        cena(r, listOf(Tela.Sessoes, Tela.Sessao("s1"))) {
+            aparece("Fala número 0.")
+            onNode(hasScrollToIndexAction()).performScrollToIndex(41)
+            onNodeWithText("Fala número 40.").assertIsDisplayed()
+            botao("Buscar na transcrição")
+            onNodeWithText("Fala número 40.").assertIsDisplayed()
+            onNodeWithText("Buscar na transcrição").assertIsDisplayed().assertIsFocused().performTextInput("sino")
+            aparece("10 trechos")
+            onNodeWithText("O sino tocou 5 vezes.").assertIsDisplayed()
+            onNode(hasScrollToIndexAction()).performScrollToIndex(4)
+            onNodeWithText("O sino tocou 21 vezes.").assertIsDisplayed()
+            botao("Fechar busca")
+            aparece("Fala número 22.")
+            onNodeWithText("O sino tocou 21 vezes.").assertIsDisplayed()
+        }
+    }
+
+    @Test fun `o que entra no alto da lista de sessoes aparece`() {
+        val r = comSessoes(pasta)
+        cena(r, listOf(Tela.Sessoes), altura = 500) {
+            aparece("O farol apagado")
+            (r.aparelho as AparelhoFalso).internet.value = false
+            aparece("Sem internet")
+            onNodeWithText("Sem internet").assertIsDisplayed()
+            onNode(hasScrollToIndexAction()).performScrollToIndex(5)
+            r._importando.value = Importando("mesa.mp3", 0.3f)
+            espera("o progresso da importação") { onAllNodesWithText("Importando mesa.mp3").fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithText("Importando mesa.mp3").assertIsDisplayed()
+        }
     }
 
     @Test fun `ouve amostra, renomeia e junta pessoas`() {

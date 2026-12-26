@@ -3,8 +3,10 @@ package rolou.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -17,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.DrawableResource
 import rolou.Andamento
@@ -78,6 +82,11 @@ fun TelaSessao(rolou: Rolou, nav: Navegacao, id: String) {
     val t = lida?.getOrNull()?.takeIf { s.etapa == Etapa.Pronta }
     val corrige: (Transcricao) -> Unit = { nova -> lida = Result.success(nova); rolou.corrige(id, nova) }
     val listas = List(3) { rememberLazyListState() }
+    LaunchedEffect(busca) { if (!busca.isNullOrBlank()) listas[0].scrollToItem(0) }
+    val teclado = WindowInsets.ime
+    val densidade = LocalDensity.current
+    // Com o teclado aberto, o player tomaria o lugar dos achados.
+    val digitando by remember(teclado, densidade) { derivedStateOf { busca != null && aba == 0 && teclado.getBottom(densidade) > 0 } }
 
     Moldura(
         s.nome, nav::volta,
@@ -90,8 +99,9 @@ fun TelaSessao(rolou: Rolou, nav: Navegacao, id: String) {
             val abas = @Composable { listOf("Transcrição", "Pessoas", "Resumo").forEachIndexed { i, nome -> Tab(aba == i, { aba = i }, Modifier.heightIn(min = 48.dp), text = { Text(nome, maxLines = 1, style = MaterialTheme.typography.titleSmall) }) } }
             val fundo = MaterialTheme.colorScheme.background
             if (t != null) if (letraGrande) PrimaryScrollableTabRow(aba, containerColor = fundo, edgePadding = 0.dp, tabs = abas) else PrimaryTabRow(aba, containerColor = fundo, tabs = abas)
+            if (t != null && aba == 0) busca?.let { CampoDeBusca(it) { b -> busca = b } }
         },
-        rodape = { Reprodutor(rolou, s) },
+        rodape = if (digitando) null else ({ Reprodutor(rolou, s) }),
         lista = listas[aba],
     ) {
         when {
@@ -101,7 +111,7 @@ fun TelaSessao(rolou: Rolou, nav: Navegacao, id: String) {
             t == null -> item {
                 Vazio(Res.drawable.error, "Não deu para abrir a transcrição", "O áudio continua salvo. Dá para transcrever de novo.", erro = true) { Botao("Transcrever de novo", { rolou.transcreve(id) }) }
             }
-            aba == 0 -> abaTranscricao(rolou, s, t, Filtro(busca, { busca = it }, soMarcados, { soMarcados = it }), corrige)
+            aba == 0 -> abaTranscricao(rolou, s, t, busca.orEmpty().trim(), soMarcados, { soMarcados = it }, corrige)
             aba == 1 -> abaPessoas(rolou, s, t, corrige)
             else -> abaResumo(rolou, s, t)
         }
