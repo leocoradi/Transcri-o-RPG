@@ -4,9 +4,9 @@ Medido em 26 de dezembro de 2026.
 
 ## Resposta
 
-O modo **Preciso** (Whisper turbo, no aparelho) fica como padrão. Em 20 minutos de conversa real em português ele manteve inteiros 139 de 160 fatos (87%), perdeu 4 e não inventou nenhum. Com o glossário da campanha, acertou 48 de 58 nomes inventados.
+O modo **Preciso** (Whisper turbo, no aparelho) fica como padrão. Em 20 minutos de conversa real em português ele manteve inteiros 139 de 160 fatos (87%), perdeu 4 e não inventou nenhum. Com o glossário da campanha, acertou 105 de 122 nomes inventados (86%) e não trocou nenhum personagem por outro.
 
-O modo **Rápido** (Parakeet v3, no aparelho) manteve 134 dos mesmos 160 fatos (84%), diferença que a amostra não separa do acaso (teste de McNemar, p = 0,42). Ele termina entre 4 e 6 vezes antes e pede menos memória, mas acerta 38 dos 58 nomes. Serve para celular mais simples ou com pouca bateria.
+O modo **Rápido** (Parakeet v3, no aparelho) manteve 134 dos mesmos 160 fatos (84%), diferença que a amostra não separa do acaso (teste de McNemar, p = 0,42). Ele é de 4 a 6 vezes mais rápido e pede menos memória, mas acerta 82 dos 122 nomes (67%). Serve para celular mais simples ou com pouca bateria.
 
 As **APIs** estão prontas no app e não foram medidas, porque não há chave cadastrada. O preço vai de US$ 0,16 a US$ 1,08 por sessão de 4 horas.
 
@@ -22,7 +22,7 @@ O critério é o sentido mantido: quem fez o quê, nomes, números e negações.
 | Fatos inteiros ou pela metade | 95% | 97,5% (156 de 160) | 95,6% (153 de 160) |
 | Fatos com o sentido trocado | até 5% | 5,0% (8 de 160) | 6,9% (11 de 160) |
 | Fatos inventados | nenhum | nenhum | nenhum |
-| Nomes do glossário certos | 80% | 83% (48 de 58) | 66% (38 de 58) |
+| Nomes do glossário certos | 80% | 86% (105 de 122) | 67% (82 de 122) |
 | Tempo de fala com a pessoa certa | 80% | 72% a 92%, conforme a conversa | igual: o motor de vozes é o mesmo |
 
 Como ler: o Preciso passa em conversa real, no limite nas trocas de sentido. As vozes passam em três das quatro conversas; na quarta, o app encontrou duas das três pessoas. Juntar pessoas e corrigir a autoria de uma fala, no app, resolvem o que sobrar.
@@ -39,7 +39,7 @@ Se a sua gravação ficar abaixo da meta, a ordem de tentativa é: afastar o cel
 | Mesa simulada | 8 min | Seis vozes reais (NURC-SP e [CORAA-MuPe](https://huggingface.co/datasets/nilc-nlp/CORAA-MUPE-ASR)) em frases soltas, com eco de sala e falas que se atropelam |
 | Mesa com música | 8 min | A mesma mesa, com violão sintetizado 10 dB abaixo da fala e dados rolando |
 | Só ruído | 2 min | Violão e dados, sem voz |
-| Nomes | 1,7 min | Frases de RPG com 20 nomes inventados, ditas por três vozes sintéticas |
+| Nomes (2) | 1,7 e 2 min | Frases de RPG com 20 nomes inventados em cada gravação, ditas por três vozes sintéticas |
 | Conversa longa | 30 min | NURC-SP, para conferir a numeração das vozes |
 
 As conversas reais são mais limpas que uma mesa de RPG. A mesa simulada é mais difícil em um ponto: as frases não têm relação entre si, e o contexto não ajuda o modelo nem quem lê.
@@ -86,14 +86,21 @@ O Rápido tinha 27,9% nas conversas reais. O modelo passava para o inglês no me
 
 ### Nomes do glossário
 
-O modo Preciso recebe os nomes antes de ouvir, e os dois modos corrigem depois o que soa igual a um nome da lista.
+Nas duas gravações os 40 nomes são ditos 122 vezes. O modo Preciso recebe a lista da campanha antes de ouvir, e os dois modos corrigem depois o que soa igual a um nome dela.
 
 | Modo | Só o modelo | Com a correção pelo som |
 | --- | --- | --- |
-| Preciso | 46 de 58 | 48 de 58 |
-| Rápido | 15 de 58 | 38 de 58 |
+| Preciso, sem a lista | 13 de 122 | 82 de 122 (67%) |
+| Preciso, com a lista | 93 de 122 | 105 de 122 (86%) |
+| Rápido | 15 de 122 | 82 de 122 (67%) |
 
-Nenhum nome do glossário apareceu onde não foi dito, nas nove medições feitas com o glossário ligado. Vozes sintéticas falam mais claro que uma mesa, então o número real deve ser menor.
+A lista também puxa o modelo para nomes que ninguém disse. Na primeira versão, "a Quellis e o Pyrrhus fugiram" saiu "a Kharzun e o Pyrrhus fugiram", com três trocas desse tipo nas duas gravações, e na mesa simulada "o rádio de pilha" virou "Sylvaran". O app agora confere: palavra que quase não sairia sem a lista precisa soar como o que o modelo ouve ali sem ela. Se não soa, vale o que ele ouviu. As trocas acabaram, e o acerto foi de 106 para 105 em 122.
+
+Em seis medições de conversa, 42 minutos ao todo, com listas de nomes que ninguém disse, nenhum nome da lista apareceu no texto, e o erro de palavras mudou no máximo 0,9 ponto.
+
+A correção pelo som tem o mesmo cuidado: palavra em minúscula só muda se tiver as mesmas letras do nome. Uma personagem chamada Sera não troca o "será" das conversas. O preço é deixar passar nome que o modelo escreveu errado e em minúscula, 2 dos 122 no Rápido.
+
+Vozes sintéticas falam mais claro que uma mesa, então o número real deve ser menor.
 
 ### Vozes
 
@@ -136,14 +143,14 @@ O processo inteiro chega a 2,3 GB de memória no Preciso e a 1,5 GB no Rápido. 
 
 Preços de dezembro de 2026: [OpenAI gpt-transcribe](https://developers.openai.com/api/docs/models/gpt-transcribe), US$ 0,0045 por minuto; [Groq whisper-large-v3-turbo](https://console.groq.com/docs/models), US$ 0,04 por hora. O [plano gratuito da Groq](https://console.groq.com/docs/rate-limits?tab=free) aceita 100 pedidos por dia; com os pedaços de até 28 s que o app envia, são cerca de 47 minutos de áudio por dia.
 
-O resumo narrativo e a revisão mandam só texto. Pela conta que o app mostra antes de enviar, uma sessão de 4 horas custa:
+O resumo narrativo e a revisão mandam só texto. Pela conta que o app mostra antes de enviar, com o modelo que ele sugere em cada provedor (lista em `llm/Provedor.kt`), uma sessão de 4 horas custa:
 
-| Provedor e modelo sugerido | Resumo narrativo | Revisão |
+| Provedor | Resumo narrativo | Revisão |
 | --- | --- | --- |
-| OpenAI, gpt-6.2-sol | US$ 0,51 | US$ 0,78 |
-| Anthropic, claude-opus-5-6 | US$ 1,03 | US$ 1,55 |
-| Google, gemini-3.8-flash | US$ 0,38 | US$ 0,58 |
-| Groq, gpt-oss-120b | US$ 0,05 | US$ 0,07 |
+| OpenAI | US$ 0,51 | US$ 0,78 |
+| Anthropic | US$ 1,03 | US$ 1,55 |
+| Google | US$ 0,38 | US$ 0,58 |
+| Groq | US$ 0,05 | US$ 0,07 |
 
 A conta usa 62.800 letras por hora, média das cinco gravações de conversa, e 3,5 letras por token. Nenhuma cobrança real foi conferida.
 

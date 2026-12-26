@@ -55,8 +55,9 @@ class Processador(private val pasta: File, private val som: Som) {
 }
 
 internal fun montaTranscricao(trechos: List<Trecho>, turnos: List<Turno>, glossario: List<String>): Transcricao {
+    val comuns = comuns(trechos.mapNotNull { it.texto })
     val falas = trechos.sortedBy { it.ini }.map { t ->
-        Fala(t.ini, t.fim, t.texto?.let { corrigeNomes(it, glossario) }, quemFalou(t.ini, t.fim, turnos))
+        Fala(t.ini, t.fim, t.texto?.let { corrigeNomes(it, glossario, comuns) }, quemFalou(t.ini, t.fim, turnos))
     }
     // Só quem ficou com alguma fala entra, renumerado por ordem de aparição.
     val ordem = falas.mapNotNull { it.pessoa }.distinct().withIndex().associate { (i, p) -> p to i + 1 }

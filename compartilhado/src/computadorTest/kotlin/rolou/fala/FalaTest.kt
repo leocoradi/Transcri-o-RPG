@@ -104,16 +104,54 @@ class FalaTest {
         assertEquals("tirou dezessete", ouve("tirou" to 0.5, "dezessete" to 0.45))
     }
 
+    private fun corrige(texto: String, glossario: List<String>) = corrigeNomes(texto, glossario, comuns(listOf(texto)))
+
     @Test fun `nomes do glossario`() {
         val g = listOf("Kaelthar", "Vaelindra", "Grumbak", "Ysolde", "Pedra Rúnica", "Ferro-Velho", "Eldrin", "Thornhelm")
-        assertEquals("O Kaelthar chamou a Vaelindra.", corrigeNomes("O Kailtar chamou a Vailindra.", g))
-        assertEquals("falar com a Ysolde sobre a Pedra Rúnica", corrigeNomes("falar com a Isolde sobre a pedra rúnica", g))
-        assertEquals("O capitão do Ferro-Velho, o Grumbak!", corrigeNomes("O capitão do ferro velho, o Grumbach!", g))
-        assertEquals("Eldrin olhou, Eldrin falou.", corrigeNomes("Eldrino olhou, Eldrin falou.", g))
-        assertEquals("A gente vende pedra e torneio.", corrigeNomes("A gente vende pedra e torneio.", g))
-        assertEquals("Quem bateu? Foi o Keenn. Quem?", corrigeNomes("Quem bateu? Foi o Quen. Quem?", listOf("Keenn")))
-        assertEquals("", corrigeNomes("", g))
-        assertEquals("sem glossário", corrigeNomes("sem glossário", emptyList()))
+        assertEquals("O Kaelthar chamou a Vaelindra.", corrige("O Kailtar chamou a Vailindra.", g))
+        assertEquals("falar com a Ysolde sobre a Pedra Rúnica", corrige("falar com a Isolde sobre a pedra rúnica", g))
+        assertEquals("O capitão do Ferro-Velho, o Grumbak!", corrige("O capitão do ferro velho, o Grumbach!", g))
+        assertEquals("Eldrin olhou, Eldrin falou.", corrige("Eldrino olhou, Eldrin falou.", g))
+        assertEquals("A gente vende pedra e torneio.", corrige("A gente vende pedra e torneio.", g))
+        assertEquals("Quem bateu? Foi o Keenn. Quem?", corrige("Quem bateu? Foi o Quen. Quem?", listOf("Keenn")))
+        assertEquals("O Halvdan e o Oryndel são primos.", corrige("O Alvdan e o Orindel são primos.", listOf("Halvdan", "Oryndel")))
+        assertEquals("A Elowen viu a Morwenna à noite.", corrige("A Elowen viu a Morvena à noite.", listOf("Elowen", "Morwenna")))
+        assertEquals("E o Oskar Pé-de-Vento foi atrás.", corrige("E o Oscar pé de vento foi atrás.", listOf("Oskar Pé-de-Vento")))
+        assertEquals("Chamou a Rainha e a Rúnia.", corrige("Chamou a Rainha e a Runia.", listOf("Rúnia")))
+        assertEquals("procuro uma passagem para Umbrafel", corrige("procuro uma passagem para um Brafel", listOf("Umbrafel")))
+        assertEquals("", corrige("", g))
+        assertEquals("sem glossário", corrige("sem glossário", emptyList()))
+    }
+
+    @Test fun `personagem com nome de palavra comum nao troca a palavra`() {
+        val g = listOf("Sera", "Vera", "Myra", "Hespera", "Amira", "Corvo")
+        val texto = "Será que ele vem? Acho que será difícil. Você verá. Perdi a mira. Espera aí, espera! A Sera viu a Mira com o corvo."
+        assertEquals("Será que ele vem? Acho que será difícil. Você verá. Perdi a mira. Espera aí, espera! A Sera viu a Myra com o Corvo.", corrige(texto, g - "Amira"))
+        assertEquals("Perdi a mira. A mira falhou.", corrige("Perdi a mira. A mira falhou.", g))
+        // A mesma palavra em outra fala da sessão também conta.
+        assertEquals(listOf("Espera aí.", "Quem espera?"), montaTranscricao(listOf(Trecho(0.0, 1.0, "Espera aí."), Trecho(1.0, 2.0, "Quem espera?")), emptyList(), g).falas.map { it.texto })
+    }
+
+    @Test fun `nome que a lista puxou nao soa como o que foi dito`() {
+        for ((nome, ouvido) in listOf("Kharzun" to "Carson quebrou a", "Zorgath" to "Zurgata em Tornhão", "Oryndel" to "Urundel leu", "Quellis" to "Kelis e o", "17" to "17 no dado"))
+            assertTrue(soaComo(nome, ouvido), nome)
+        for ((nome, ouvido) in listOf("Kharzun" to "Kelis e o Pihus", "Sylvar" to "Seu rádio de pilha", "Oryndor," to "O Alip fechou", "Lirael" to ""))
+            assertFalse(soaComo(nome, ouvido), nome)
+    }
+
+    @Test fun `leitura sem a lista para onde volta a dizer o mesmo`() {
+        val marca0 = 100
+        // 1 2 [3 4] 5 6 7 [marca] 8: o trecho 3 4 foi reprovado.
+        val texto = listOf(1, 2, 3, 4, 5, 6, 7, 110, 8)
+        assertNull(reencontro(listOf(30), texto, 4, marca0))
+        assertNull(reencontro(listOf(30, 5), texto, 4, marca0))
+        assertEquals(5, reencontro(listOf(30, 5, 6), texto, 4, marca0))
+        assertEquals(6, reencontro(listOf(30, 6, 7), texto, 4, marca0))
+        assertEquals(7, reencontro(listOf(30, 31, 105), texto, 4, marca0))
+        assertNull(reencontro(listOf(30, 31, 32), texto, 4, marca0))
+        assertNull(reencontro(listOf(30, 105), texto, 8, marca0))
+        assertNull(reencontro(listOf(30, 105), texto, 9, marca0))
+        assertNull(reencontro(listOf(1, 2), List(20) { 9 } + listOf(1, 2), 0, marca0))
     }
 
     private fun voz(vararg v: Float, seg: Double, em: Double) = VozLocal(v, listOf(Fatia(em, em + seg)))

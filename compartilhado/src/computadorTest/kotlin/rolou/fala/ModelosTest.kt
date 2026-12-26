@@ -57,7 +57,9 @@ class ModelosTest {
         modelos.baixa(listOf(arquivo), { ++vezes < 20 }) {}
         val falta = modelos.faltam(listOf(arquivo))
         assertFalse(falta == 0L || falta == original.size.toLong())
-        baixa()
+        val andou = mutableListOf<Long>()
+        modelos.baixa(listOf(arquivo), { true }) { andou += it }
+        assertEquals(falta to 0L, andou.first() to andou.last(), "o progresso recomeça de onde parou")
         assertContentEquals(original, File(pasta, "m/peso.onnx").readBytes())
     }
 

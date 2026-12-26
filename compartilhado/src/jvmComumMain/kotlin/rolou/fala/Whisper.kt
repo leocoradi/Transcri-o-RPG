@@ -22,9 +22,19 @@ private const val QUADROS = 3000
 private const val SALTO = 160
 private const val JANELA_FFT = 400
 private const val SEGUNDOS_POR_MARCA = 0.02
+// Logaritmos de chance: 5% para uma palavra ser conferida, e 10% para a reprovada aparecer como [inaudível].
+private const val RARA = -3.0
+private const val DUVIDA = -2.3
+/** Quantos tokens além da palavra a conferência lê até as duas leituras se reencontrarem. */
+private const val LIVRES = 10
 
 /** Com ruído ou música o modelo repete o mesmo pedaço sem parar ("é, é, é, é"). Olha só o fim da lista. */
 internal fun emLaco(t: List<Int>): Boolean = (1..12).any { k -> t.size >= k * 4 && t.size >= k + 14 && (1..maxOf(k * 3, 14)).all { t[t.size - it] == t[t.size - it - k] } }
+
+/** Onde, em até 12 tokens de [texto] a partir de [de], [livre] volta a dizer o mesmo: dois tokens seguidos iguais, ou o fim da frase nos dois. */
+internal fun reencontro(livre: List<Int>, texto: List<Int>, de: Int, marca0: Int): Int? = (de..min(de + 12, texto.lastIndex)).firstOrNull { i ->
+    if (livre.last() >= marca0) texto[i] >= marca0 else i > de && livre.size > 1 && texto[i] == livre.last() && texto[i - 1] == livre[livre.size - 2]
+}
 
 /**
  * Whisper rodando direto no onnxruntime. A biblioteca de fala não devolve em Kotlin o tempo das frases nem a confiança, e
@@ -45,6 +55,7 @@ class Whisper(pasta: File, prefixo: String, fios: Int, private val nomes: () -> 
     private val semFala = n("no_speech")
     private val marca0 = n("no_timestamps") + 1
     private val idioma = meta.getValue("all_language_tokens").split(',')[meta.getValue("all_language_codes").split(',').indexOf("pt")].toInt()
+    private val abertura = listOf(inicio, idioma, tarefa)
     private val contexto = n("n_text_ctx")
     private val formaMemoria = longArrayOf(n("n_text_layer").toLong(), 1, contexto.toLong(), n("n_text_state").toLong())
     private val proibidos = meta["non_speech_tokens"].orEmpty().split(',').filter { it.isNotEmpty() }.map { it.toInt() } +
@@ -60,54 +71,104 @@ class Whisper(pasta: File, prefixo: String, fios: Int, private val nomes: () -> 
 
     override fun ouve(som: FloatArray): List<Trecho> {
         val espectro = OnnxTensor.createTensor(ort, FloatBuffer.wrap(logMel(som)), longArrayOf(1, filtros.size.toLong(), QUADROS.toLong()))
-        espectro.use { mel ->
-            codificador.run(mapOf(codificador.inputNames.first() to mel)).use { ouvido ->
-                return frases(decodifica(ouvido[0] as OnnxTensor, ouvido[1] as OnnxTensor), min(29.98, som.size.toDouble() / TAXA))
-            }
+        espectro.use { codificador.run(mapOf(codificador.inputNames.first() to it)) }.use { ouvido ->
+            val lista = contextoDosNomes()
+            val escolhas = Leitura(ouvido).use { l -> escreve(l, lista).let { if (lista.isEmpty()) it else confere(l, it) } }
+            return frases(escolhas, min(29.98, som.size.toDouble() / TAXA))
         }
     }
 
     private class Escolha(val token: Int, val log: Double)
 
-    private fun decodifica(chaves: OnnxTensor, valores: OnnxTensor): List<Escolha> {
-        val contextoInicial = contextoDosNomes() + listOf(inicio, idioma, tarefa)
+    /** Uma leitura do decodificador. Vários tokens de uma vez, só a partir da posição 0; de um em um, a partir de qualquer posição já lida. */
+    private inner class Leitura(private val ouvido: OrtSession.Result) : Closeable {
+        private val entradas = decodificador.inputNames.toList()
+        private var memoria = List(2) { OnnxTensor.createTensor(ort, FloatBuffer.allocate(formaMemoria.fold(1L, Long::times).toInt()), formaMemoria) }
+        private var resultado: OrtSession.Result? = null
+        private var notas = FloatBuffer.allocate(0)
+        private var vocabulario = 0
+
+        fun le(tokens: List<Int>, posicao: Int) {
+            val t = OnnxTensor.createTensor(ort, LongBuffer.wrap(LongArray(tokens.size) { tokens[it].toLong() }), longArrayOf(1, tokens.size.toLong()))
+            val p = OnnxTensor.createTensor(ort, LongBuffer.wrap(longArrayOf(posicao.toLong())), longArrayOf(1))
+            val novo = t.use { p.use { decodificador.run(entradas.zip(listOf(t, memoria[0], memoria[1], ouvido[0] as OnnxTensor, ouvido[1] as OnnxTensor, p)).toMap()) } }
+            close()
+            resultado = novo
+            memoria = listOf(novo[1] as OnnxTensor, novo[2] as OnnxTensor)
+            notas = (novo[0] as OnnxTensor).floatBuffer
+            vocabulario = notas.remaining() / tokens.size
+        }
+
+        /** Nota de cada token para vir depois do token [i] da última leitura, sem os que nunca podem sair. */
+        fun notas(i: Int): FloatArray {
+            val l = FloatArray(vocabulario).also { notas.position(i * vocabulario); notas.get(it) }
+            for (k in proibidos) l[k] = Float.NEGATIVE_INFINITY
+            l.fill(Float.NEGATIVE_INFINITY, fim + 1, marca0)
+            return l
+        }
+
+        override fun close() { resultado?.close() ?: memoria.forEach { it.close() } }
+    }
+
+    private fun escreve(leitura: Leitura, lista: List<Int>): List<Escolha> {
         val saida = mutableListOf<Escolha>()
-        val entradas = decodificador.inputNames.toList()
-        val zeros = { OnnxTensor.createTensor(ort, FloatBuffer.allocate(formaMemoria.fold(1L, Long::times).toInt()), formaMemoria) }
-        var memoria: List<OnnxTensor> = listOf(zeros(), zeros())
-        var resultado: OrtSession.Result? = null
-        var tokens = contextoInicial
-        var posicao = 0L
-        try {
-            while (contextoInicial.size + saida.size < contexto - 1) {
-                val t = OnnxTensor.createTensor(ort, LongBuffer.wrap(LongArray(tokens.size) { tokens[it].toLong() }), longArrayOf(1, tokens.size.toLong()))
-                val p = OnnxTensor.createTensor(ort, LongBuffer.wrap(longArrayOf(posicao)), longArrayOf(1))
-                val novo = t.use { p.use { decodificador.run(entradas.zip(listOf(t, memoria[0], memoria[1], chaves, valores, p)).toMap()) } }
-                resultado?.close() ?: memoria.forEach { it.close() }
-                resultado = novo
-                memoria = listOf(novo[1] as OnnxTensor, novo[2] as OnnxTensor)
-                posicao += tokens.size
-                val notas = (novo[0] as OnnxTensor).floatBuffer
-                val vocabulario = notas.remaining() / tokens.size
-                notas.position(notas.remaining() - vocabulario)
-                val e = escolhe(FloatArray(vocabulario).also { notas.get(it) }, saida)
-                if (e.token == fim) break
-                saida += e
-                // A frase que entrou em laço sai inteira: o Transcritor ouve de novo a partir do começo dela.
-                if (emLaco(saida.map { it.token })) { while (saida.last().token < marca0) saida.removeLast(); break }
-                tokens = listOf(e.token)
-            }
-        } finally {
-            resultado?.close() ?: memoria.forEach { it.close() }
+        var tokens = lista + abertura
+        var posicao = 0
+        while (posicao + tokens.size < contexto - 1) {
+            leitura.le(tokens, posicao)
+            posicao += tokens.size
+            val e = escolhe(leitura.notas(tokens.lastIndex), saida)
+            if (e.token == fim) break
+            saida += e
+            // A frase que entrou em laço sai inteira: o Transcritor ouve de novo a partir do começo dela.
+            if (emLaco(saida.map { it.token })) { while (saida.last().token < marca0) saida.removeLast(); break }
+            tokens = listOf(e.token)
         }
         return saida
+    }
+
+    /**
+     * A lista de nomes ajuda a escrever o que foi dito, e às vezes puxa o modelo para um nome que ninguém disse: "o rádio de
+     * pilha" virou "Sylvaran", e "Quellis" virou "Kharzun". Palavra que quase não sairia sem a lista precisa soar como o que
+     * sai ali sem ela. Se não soa, vale o que saiu sem a lista, até as duas leituras voltarem a dizer o mesmo.
+     */
+    private fun confere(leitura: Leitura, escolhas: List<Escolha>): List<Escolha> {
+        val saida = escolhas.toMutableList()
+        var de = 0
+        // A folga é para a leitura livre, que pode passar do fim do texto.
+        while (abertura.size + saida.size < contexto - LIVRES - 2) {
+            val tokens = abertura + saida.map { it.token }
+            leitura.le(tokens, 0)
+            val p = palavras(saida).firstOrNull { p -> p.first >= de && p.minOf { chance(leitura.notas(abertura.lastIndex + it), saida[it].token) } < RARA } ?: break
+            val livre = mutableListOf<Escolha>()
+            var token = tokens[abertura.lastIndex + p.first]
+            var igual: Int?
+            do {
+                leitura.le(listOf(token), abertura.lastIndex + p.first + livre.size)
+                val l = leitura.notas(0)
+                token = l.indices.maxBy(l::get)
+                livre += Escolha(token, chance(l, token))
+                igual = reencontro(livre.map { it.token }, saida.map { it.token }, p.last + 1, marca0)
+            } while (igual == null && token < fim && livre.size < p.count() + LIVRES)
+            de = p.last + 1
+            if (soaComo(escrito(saida.slice(p)), escrito(livre))) continue
+            if (igual == null) for (i in p) saida[i] = Escolha(saida[i].token, min(saida[i].log, DUVIDA))
+            else {
+                saida.subList(p.first, igual).run { clear(); addAll(livre.dropLast(1)) }
+                de = p.first + livre.size - 1
+            }
+        }
+        return saida
+    }
+
+    private fun chance(l: FloatArray, token: Int): Double {
+        val maior = l.max()
+        return l[token] - maior - ln(l.sumOf { exp((it - maior).toDouble()) })
     }
 
     /** Regras do Whisper: começa por uma marca de tempo, marcas vêm em pares e nunca andam para trás. */
     private fun escolhe(l: FloatArray, saida: List<Escolha>): Escolha {
         val nao = Float.NEGATIVE_INFINITY
-        for (i in proibidos) l[i] = nao
-        l.fill(nao, fim + 1, marca0)
         val ultimaEhMarca = saida.lastOrNull()?.let { it.token >= marca0 } ?: false
         val penultimaEhMarca = saida.size < 2 || saida[saida.size - 2].token >= marca0
         if (ultimaEhMarca) if (penultimaEhMarca) l.fill(nao, marca0, l.size) else l.fill(nao, 0, fim)
@@ -129,7 +190,7 @@ class Whisper(pasta: File, prefixo: String, fios: Int, private val nomes: () -> 
         var comeco = 0.0
         val aberta = mutableListOf<Escolha>()
         fun fecha(ate: Double) {
-            val palavras = palavras(aberta)
+            val palavras = palavras(aberta).map { p -> Palavra(escrito(aberta.slice(p)), exp(p.minOf { aberta[it].log })) }.filter { it.texto.isNotEmpty() }
             if (palavras.isNotEmpty() && ate > comeco) saida += Trecho(comeco, min(ate, duracao), comDuvida(palavras))
             aberta.clear()
         }
@@ -143,12 +204,18 @@ class Whisper(pasta: File, prefixo: String, fios: Int, private val nomes: () -> 
         return saida
     }
 
-    private fun palavras(tokens: List<Escolha>): List<Palavra> {
-        val grupos = mutableListOf<MutableList<Escolha>>()
-        for (e in tokens) if (grupos.isEmpty() || pedacos.getValue(e.token).firstOrNull() == ' '.code.toByte()) grupos += mutableListOf(e) else grupos.last() += e
-        return grupos.map { g -> Palavra(String(g.flatMap { pedacos.getValue(it.token).asList() }.toByteArray(), Charsets.UTF_8).trim(), exp(g.minOf { it.log })) }
-            .filter { it.texto.isNotEmpty() }
+    /** Os tokens de cada palavra: o que vem com espaço na frente abre uma, e marca de tempo separa. */
+    private fun palavras(tokens: List<Escolha>): List<IntRange> {
+        val saida = mutableListOf<IntRange>()
+        for ((i, e) in tokens.withIndex()) {
+            if (e.token >= marca0) continue
+            val continua = saida.lastOrNull()?.last == i - 1 && pedacos.getValue(e.token).firstOrNull() != ' '.code.toByte()
+            if (continua) saida[saida.lastIndex] = saida.last().first..i else saida += i..i
+        }
+        return saida
     }
+
+    private fun escrito(tokens: List<Escolha>) = String(tokens.filter { it.token < fim }.flatMap { pedacos.getValue(it.token).asList() }.toByteArray(), Charsets.UTF_8).trim()
 
     /** Os nomes entram como texto anterior, em uma lista só. Um por frase, com tempo, o modelo copiava a lista no lugar da conversa. */
     private fun contextoDosNomes(): List<Int> {

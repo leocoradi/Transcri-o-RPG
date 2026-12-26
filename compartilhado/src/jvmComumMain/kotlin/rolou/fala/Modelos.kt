@@ -55,8 +55,10 @@ class Modelos(private val pasta: File, private val espera: Long = 1000) {
 
     /** Baixa o que falta, a partir de onde parou. [andou] recebe os bytes que ainda faltam; volta sem terminar se [segue] negar. */
     fun baixa(arquivos: List<Arquivo>, segue: () -> Boolean, andou: (Long) -> Unit) {
-        val precisa = faltam(arquivos) - pasta.apply { mkdirs() }.usableSpace
+        val falta = faltam(arquivos)
+        val precisa = falta - pasta.apply { mkdirs() }.usableSpace
         if (precisa > 0) throw SemEspaco(precisa)
+        andou(falta)
         for (a in arquivos) {
             if (tem(a)) continue
             var antes = -1L
