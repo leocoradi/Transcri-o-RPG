@@ -89,7 +89,13 @@ class PartesTest {
         // Conta como o plano gratuito da Groq pode contar: o que vai mais o espaço reservado para a resposta, até 8 mil.
         Servidor { p ->
             val pedidos = p.texto.length / 3.5 + p.dados.getValue("max_completion_tokens").jsonPrimitive.int
-            if (pedidos > 8_000) 413 to "" else { aceitas += p.falas(); p.resumo() }
+            val i = p.falas().first()
+            // Cada parte traz gente e lugar novos: o que já se sabe cresce, e o pedido tem de continuar cabendo.
+            fun nota(nome: String = "") = """{"fala":$i,$nome"texto":"${"o que se sabe disso até agora ".repeat(4)}"}"""
+            if (pedidos > 8_000) 413 to "" else {
+                aceitas += p.falas()
+                200 to comoOpenAI("""{"acontecimentos":[${List(4) { nota() }.joinToString()}],"npcs":[${nota("\"nome\":\"Ferreiro $i\",")}],"lugares_e_itens":[${nota("\"nome\":\"Torre $i\",")}],"pontas_soltas":[${List(5) { nota() }.joinToString()}]}""")
+            }
         }.use { partes().envia(it) }
         assertEquals((0 until 3000).toList(), aceitas)
     }
@@ -107,6 +113,15 @@ class PartesTest {
         val escreve = Thread { repeat(40) { Diario(arquivo).anota(linha) } }.apply { start() }
         while (escreve.isAlive) assertTrue(Diario(arquivo).linhas().all { it.length == linha.length })
         assertEquals(40, Diario(arquivo).linhas().size)
+    }
+
+    @Test fun `linha cortada no meio de uma letra some e as outras ficam`() {
+        val arquivo = File(pasta, "z.jsonl")
+        Diario(arquivo).anota("ação")
+        arquivo.appendBytes("maçã".toByteArray().copyOf(3))
+        assertEquals(listOf("ação"), Diario(arquivo).linhas())
+        Diario(arquivo).anota("fim")
+        assertEquals("ação\nfim\n", arquivo.readText())
     }
 
     @Test fun `disco cheio nao se passa por queda de rede`() = Servidor { it.resumo() }.use { s ->

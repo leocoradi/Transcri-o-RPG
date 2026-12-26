@@ -82,22 +82,24 @@ internal class EmPartes(private val funcao: Funcao, private val diario: Diario, 
             andou(feitas.size + 1, feitas.size + cortes.size)
             val falas = linhas.subList(de, ate + 1).joinToString("\n")
             try {
-                val r = insiste(3, espera, segue) { conta.pergunta(modelo, funcao.instrucao, texto(feitas, falas), funcao.esquema, saida) }
+                val r = insiste(3, espera, segue) { conta.pergunta(modelo, funcao.instrucao, texto(feitas, falas, limite), funcao.esquema, saida) }
                 diario.anota(json.encodeToString(Feita(ate, r)))
             } catch (e: Exception) {
-                // Texto grande demais para o modelo ou resposta cortada: a metade costuma passar.
+                // Texto grande demais para o modelo ou resposta cortada: uma parte menor costuma passar.
                 val cabeMenos = e is RespostaInutil || e is RespostaRuim && e.codigo in listOf(400, 413)
                 if (!cabeMenos || falas.length <= MENOR_PARTE) throw e
-                limite = falas.length / 2
+                val passouDoPlano = e is RespostaRuim && e.codigo == 413
+                // O 413 não é cobrado, então dá para descer aos poucos: partes maiores gastam menos pedidos do plano gratuito.
+                limite = if (passouDoPlano) falas.length * 2 / 3 else falas.length / 2
                 // Há plano que soma o espaço reservado para a resposta ao limite de tokens por minuto.
-                if (e is RespostaRuim && e.codigo == 413) saida = maxOf(saida / 2, 4_000)
+                if (passouDoPlano) saida = maxOf(saida / 2, 4_000)
             }
         }
     }
 
-    private fun texto(feitas: List<Feita>, falas: String) = listOfNotNull(
+    private fun texto(feitas: List<Feita>, falas: String, limite: Int) = listOfNotNull(
         glossario.takeIf { it.isNotEmpty() }?.joinToString(", ", "Glossário da campanha: ", "."),
-        if (funcao == Funcao.Resumo && feitas.isNotEmpty()) jaSabido(narrativo(feitas)) else null,
+        if (funcao == Funcao.Resumo && feitas.isNotEmpty()) jaSabido(narrativo(feitas), falas, limite / 4) else null,
         "Falas:\n$falas",
     ).joinToString("\n\n")
 

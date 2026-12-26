@@ -10,8 +10,8 @@ android {
         applicationId = "rolou.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
         // Celulares de verdade são ARM; as versões x86 da biblioteca de fala somam 40 MB que ninguém usaria.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

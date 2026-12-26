@@ -13,6 +13,9 @@ import kotlin.test.assertNull
 import rolou.audio.GravaBlocos
 import rolou.audio.TAXA
 
+/** Faz o disco recusar a ficha da sessão, como faria se estivesse cheio. */
+internal fun recusa(pasta: File) = check(File(pasta, "sessao.json.novo").mkdir())
+
 class AcervoTest {
     private val raiz = createTempDirectory("rolou").toFile()
 
@@ -52,6 +55,20 @@ class AcervoTest {
         a.salva(Campanha(nome = "Nova"))
         assertEquals("[{\"id\":", File(raiz, "campanhas.json.estragado").readText())
         assertEquals("Nova", Acervo(raiz).campanhas.value.single().nome)
+    }
+
+    @Test fun `com o disco cheio o app abre e deixa apagar`() {
+        val a = Acervo(raiz)
+        val s = Sessao(campanha = "c", nome = "x", inicio = 1)
+        a.salva(s)
+        GravaBlocos(a.pastaSom(s.id)).use { it.escreve(ShortArray(TAXA)) }
+        recusa(a.pasta(s.id))
+        val b = Acervo(raiz)
+        assertEquals(Etapa.Parada to 1.0, b.sessoes.value.single().let { it.etapa to it.segundos })
+        assertFailsWith<IOException> { b.muda(s.id) { it.copy(nome = "y") } }
+        assertEquals("x", b.sessoes.value.single().nome, "o que a pessoa pediu e não coube não aparece como salvo")
+        b.apaga(s.id)
+        assertFalse(a.pasta(s.id).exists())
     }
 
     @Test fun `importacao so vira sessao quando termina`() {

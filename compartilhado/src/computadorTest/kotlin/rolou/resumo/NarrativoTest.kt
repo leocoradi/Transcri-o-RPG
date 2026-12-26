@@ -1,7 +1,9 @@
 package rolou.resumo
 
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -36,6 +38,20 @@ class NarrativoTest {
         )
         assertEquals(listOf("Quem apagou a lanterna?"), n.getValue(Assunto.Pontas).map { it.texto }, "a corda foi resolvida na segunda parte")
         assertEquals(emptyList(), n.getValue(Assunto.Decisoes))
+    }
+
+    @Test fun `o que ja se sabe encolhe quando nao cabe, sem esquecer quem e citado nem as pontas`() {
+        val n = mapOf(
+            Assunto.Acontecimentos to List(9) { Nota(it, "acontecimento $it") },
+            Assunto.Npcs to listOf(Nota(1, "Deu a corda.", "Tadeu"), Nota(2, "Faroleira.", "Ilka"), Nota(3, "Ladrão.", "Bo")),
+            Assunto.LugaresEItens to listOf(Nota(4, "Tem um sino.", "Farol de Sarn")),
+            Assunto.Pontas to listOf(Nota(5, "Quem apagou a lanterna?")),
+        )
+        val inteiro = jaSabido(n, "", 10_000)
+        for (x in listOf("acontecimento 0", "Tadeu", "Ilka", "Farol", "Bo\"", "lanterna")) assertContains(inteiro, x)
+        val curto = jaSabido(n, "7 Pessoa 1: O faról, e a ILKA?", 100)
+        for (x in listOf("acontecimento 8", "Ilka", "Farol", "lanterna")) assertContains(curto, x)
+        for (x in listOf("acontecimento 0", "Tadeu", "Bo\"")) assertFalse(x in curto, x)
     }
 
     @Test fun `campo faltando ou de outro tipo nao derruba o resumo`() {

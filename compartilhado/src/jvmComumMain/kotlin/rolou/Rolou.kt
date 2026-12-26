@@ -121,7 +121,7 @@ class Rolou(val aparelho: Aparelho, endereco: (Provedor) -> String = Provedor::e
         if (_gravacao.value != null) return
         tocador.pausa()
         val s = Sessao(campanha = campanha, nome = nome, inicio = System.currentTimeMillis())
-        acervo.salva(s)
+        if (!guarda { acervo.salva(s) }) return
         val g = Gravador(acervo.pastaSom(s.id), aparelho::microfone, aparelho.bateria)
         _gravacao.value = Gravacao(s.id, g)
         g.comeca()
@@ -136,10 +136,10 @@ class Rolou(val aparelho: Aparelho, endereco: (Provedor) -> String = Provedor::e
             e.parada != null
         }
         if (fim.segundos == 0.0) {
-            acervo.apaga(id)
+            tira(id)
             recado(if (fim.parada == Parada.SemMicrofone) "O microfone não abriu. Veja se outro app está usando e se o Rolou tem permissão." else "Nada foi gravado.")
         } else {
-            acervo.muda(id) { it.copy(segundos = fim.segundos, etapa = Etapa.Parada, aviso = if (fim.parada == Parada.DiscoCheio) "A gravação parou porque o espaço acabou. O que foi gravado está salvo." else null) }
+            acervo.anda(id) { it.copy(segundos = fim.segundos, etapa = Etapa.Parada, aviso = if (fim.parada == Parada.DiscoCheio) "A gravação parou porque o espaço acabou. O que foi gravado está salvo." else null) }
             if (fim.parada == Parada.DiscoCheio) aparelho.alerta("A gravação parou", "O espaço do aparelho acabou. O que foi gravado está salvo.")
         }
         _gravacao.value = null
@@ -199,19 +199,19 @@ class Rolou(val aparelho: Aparelho, endereco: (Provedor) -> String = Provedor::e
     private fun prontoParaTranscrever() = ajustes.atuais.value.motor != Motor.Api && faltaBaixar() == 0L
 
     fun transcreve(id: String) {
-        acervo.muda(id) { it.copy(etapa = Etapa.Fila, aviso = null) }
+        acervo.anda(id) { it.copy(etapa = Etapa.Fila, aviso = null) }
         fila.trySend(Unit)
     }
 
     fun paraTranscricao(id: String) {
-        if (naVez == id) parar = true else acervo.muda(id) { it.copy(etapa = Etapa.Parada) }
+        if (naVez == id) parar = true else acervo.anda(id) { it.copy(etapa = Etapa.Parada) }
     }
 
     /** O sistema mandou parar (limite de tempo do Android). O que foi feito fica salvo. */
     fun paraTudo(motivo: String) {
         parar = true
         envios.para()
-        acervo.sessoes.value.filter { it.processando }.forEach { s -> acervo.muda(s.id) { it.copy(etapa = Etapa.Parada, aviso = motivo) } }
+        acervo.sessoes.value.filter { it.processando }.forEach { s -> acervo.anda(s.id) { it.copy(etapa = Etapa.Parada, aviso = motivo) } }
     }
 
     /** Baixa o modelo escolhido sem ter uma sessão na fila, para usar sem internet depois. */
@@ -247,17 +247,17 @@ class Rolou(val aparelho: Aparelho, endereco: (Provedor) -> String = Provedor::e
         val a = ajustes.atuais.value
         val api = if (a.motor == Motor.Api) uso(Funcao.Audio) else null
         // Parou por causa de uma gravação: volta para a fila e continua depois dela.
-        val interrompe = { acervo.muda(id) { if (it.processando) it.copy(etapa = if (parar) Etapa.Parada else Etapa.Fila) else it } }
+        val interrompe = { acervo.anda(id) { if (it.processando) it.copy(etapa = if (parar) Etapa.Parada else Etapa.Fila) else it } }
         try {
-            if (a.motor == Motor.Api && api == null) return acervo.muda(id) { it.copy(etapa = Etapa.Parada, aviso = "Falta escolher, em Ajustes, o provedor que vai transcrever.") }
+            if (a.motor == Motor.Api && api == null) return acervo.anda(id) { it.copy(etapa = Etapa.Parada, aviso = "Falta escolher, em Ajustes, o provedor que vai transcrever.") }
             if (faltaBaixar(a) > 0) {
-                acervo.muda(id) { it.copy(etapa = Etapa.Baixando) }
+                acervo.anda(id) { it.copy(etapa = Etapa.Baixando) }
                 baixa(id, segue)
             }
             val som = acervo.som(id)
             val p = Processador(acervo.pasta(id), som)
             if (segue() && !p.textoPronto) {
-                acervo.muda(id) { it.copy(etapa = Etapa.Transcrevendo) }
+                acervo.anda(id) { it.copy(etapa = Etapa.Transcrevendo) }
                 val andou = relogio(id, Etapa.Transcrevendo, som.segundos)
                 modelos.silero().use { voz ->
                     val nomes = { glossario(id) }
@@ -267,14 +267,14 @@ class Rolou(val aparelho: Aparelho, endereco: (Provedor) -> String = Provedor::e
                         else -> modelos.whisper(aparelho.fios, nomes)
                     }
                     try {
-                        p.transcreve(Transcritor(som, r, voz), segue) { ate -> andou(ate); acervo.muda(id) { s -> s.copy(transcrito = ate) } }
+                        p.transcreve(Transcritor(som, r, voz), segue) { ate -> andou(ate); acervo.anda(id) { s -> s.copy(transcrito = ate) } }
                     } finally {
                         (r as? AutoCloseable)?.close()
                     }
                 }
             }
             if (segue()) {
-                acervo.muda(id) { it.copy(etapa = Etapa.Vozes) }
+                acervo.anda(id) { it.copy(etapa = Etapa.Vozes) }
                 modelos.vozes(aparelho.fios).use { p.separaVozes(it, segue, relogio(id, Etapa.Vozes, som.segundos)) }
             }
             if (segue()) {
@@ -282,18 +282,19 @@ class Rolou(val aparelho: Aparelho, endereco: (Provedor) -> String = Provedor::e
                 // Resposta de LLM sobre uma transcrição anterior apontaria para as falas erradas.
                 for (f in Funcao.entries) envios.descarta(id, f)
                 acervo.salva(id, t)
+                // Se a ficha não couber, isto falha antes de limpar os passos já feitos, e dá para continuar daqui.
                 acervo.muda(id) { it.copy(etapa = Etapa.Pronta, pessoas = t.pessoas.size, aviso = null) }
                 p.limpa()
             } else interrompe()
         } catch (e: Exception) {
             // Parar no meio de um envio também cai aqui.
             if (!segue()) return interrompe()
-            acervo.muda(id) {
+            acervo.anda(id) {
                 val pelaApi = api != null && it.etapa == Etapa.Transcrevendo
                 it.copy(etapa = Etapa.Parada, aviso = if (pelaApi) "${motivo(e, api.first.provedor, api.second.modelo)} $SALVO" else explica(e, it.etapa == Etapa.Baixando))
             }
         } catch (e: OutOfMemoryError) {
-            acervo.muda(id) { it.copy(etapa = Etapa.Parada, aviso = SEM_MEMORIA) }
+            acervo.anda(id) { it.copy(etapa = Etapa.Parada, aviso = SEM_MEMORIA) }
         } finally {
             naVez = null
             _andamento.value = null
@@ -380,11 +381,13 @@ class Rolou(val aparelho: Aparelho, endereco: (Provedor) -> String = Provedor::e
         if (naVez == id) parar = true
         if (envios.atual.value?.sessao == id) envios.para()
         if (tocador.estado.value.sessao == id) tocador.fecha()
-        escopo.launch {
-            // No Windows, um arquivo aberto por um instante impede a troca de nome da pasta.
-            for (i in 1..20) try { acervo.apaga(id); return@launch } catch (e: IOException) { Thread.sleep(100) }
-            recado("Não deu para apagar a sessão agora. Tente de novo.")
-        }
+        escopo.launch { tira(id) }
+    }
+
+    private fun tira(id: String) {
+        // No Windows, um arquivo aberto por um instante impede a troca de nome da pasta.
+        for (i in 1..20) try { return acervo.apaga(id) } catch (e: IOException) { Thread.sleep(100) }
+        recado(if (acervo.sessoes.value.any { it.id == id }) "Não deu para apagar a sessão agora. Tente de novo." else "Parte dos arquivos está em uso. O Rolou termina de apagar quando abrir de novo.")
     }
 }
 

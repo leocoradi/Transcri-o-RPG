@@ -71,12 +71,20 @@ internal fun narrativo(feitas: List<Feita>): Narrativo = feitas.foldIndexed(empt
 
 private fun mesmo(a: Nota, b: Nota) = semAcento(a.nome.orEmpty()).trim() == semAcento(b.nome.orEmpty()).trim()
 
-/** O que as partes anteriores já contaram, para a LLM continuar dali. */
-internal fun jaSabido(n: Narrativo): String {
-    val conhecido = buildJsonObject {
-        put(Assunto.Acontecimentos.campo, Json.encodeToJsonElement(n[Assunto.Acontecimentos].orEmpty().takeLast(10)))
-        for (a in listOf(Assunto.Npcs, Assunto.LugaresEItens, Assunto.Pontas)) put(a.campo, Json.encodeToJsonElement(n[a].orEmpty()))
-    }
+/**
+ * O que as partes anteriores já contaram, para a LLM continuar dali. A lista cresce com a sessão: se passar de [cabe]
+ * letras, vão só os últimos acontecimentos, as pontas soltas e quem é citado nestas [falas].
+ */
+internal fun jaSabido(n: Narrativo, falas: String, cabe: Int): String {
+    fun junta(ultimos: Int, quem: (Nota) -> Boolean) = buildJsonObject {
+        put(Assunto.Acontecimentos.campo, Json.encodeToJsonElement(n[Assunto.Acontecimentos].orEmpty().takeLast(ultimos)))
+        for (a in listOf(Assunto.Npcs, Assunto.LugaresEItens)) put(a.campo, Json.encodeToJsonElement(n[a].orEmpty().filter(quem)))
+        put(Assunto.Pontas.campo, Json.encodeToJsonElement(n[Assunto.Pontas].orEmpty()))
+    }.toString()
+    val ditas = semAcento(falas)
+    // "Farol de Sarn" conta como citado quando alguém diz só "o farol".
+    fun citada(quem: Nota) = semAcento(quem.nome.orEmpty()).split(' ').let { p -> p.filter { it.length > 3 }.ifEmpty { p } }.any { it in ditas }
+    val conhecido = junta(10) { true }.takeIf { it.length <= cabe } ?: junta(3, ::citada)
     return """Estas falas continuam uma sessão. Das partes anteriores já se sabe:
 $conhecido
 Em "npcs" e "lugares_e_itens", devolva só quem é novo ou ganhou informação, com o mesmo nome e a descrição completa. Em "pontas_soltas", devolva a lista inteira do que continua aberto, com as antigas que ninguém resolveu."""

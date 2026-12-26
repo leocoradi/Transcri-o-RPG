@@ -26,6 +26,7 @@ import kotlin.test.assertTrue
 import rolou.Rolou
 import rolou.dados.Etapa
 import rolou.dados.Motor
+import rolou.dados.recusa
 import rolou.llm.Provedor
 import rolou.llm.Servidor
 import rolou.llm.comoOpenAI
@@ -77,6 +78,26 @@ class UsoTest {
         assertEquals(1, s.marcas.size)
         assertTrue(s.segundos > 60 && s.segundos == r.acervo.som(s.id).segundos, "${s.segundos} s")
         assertEquals(s, Rolou(AparelhoFalso(pasta)).acervo.sessoes.value.first(), "o que está em disco é o que estava na tela")
+    }
+
+    @Test fun `gravacao que termina com o disco cheio aparece na lista`() {
+        val r = comSessoes(pasta)
+        r.grava("c1", "Sem espaço")
+        val g = r.gravacao.value!!
+        val ate = System.nanoTime() + 8_000_000_000
+        while (g.gravador.estado.value.blocos == 0 && System.nanoTime() < ate) Thread.sleep(20)
+        recusa(r.acervo.pasta(g.sessao))
+        r.encerraGravacao()
+        while (r.gravacao.value != null && System.nanoTime() < ate) Thread.sleep(20)
+        assertNull(r.gravacao.value)
+        val s = r.acervo.sessoes.value.first()
+        assertEquals(Etapa.Parada to r.acervo.som(s.id).segundos, s.etapa to s.segundos)
+        // Transcrever com o disco ainda cheio também só avisa.
+        r.ajusta { it.copy(motor = Motor.Api) }
+        r.transcreve(s.id)
+        while (r.acervo.sessoes.value.first().aviso?.startsWith("Falta escolher") != true && System.nanoTime() < ate) Thread.sleep(20)
+        assertEquals(Etapa.Parada, r.acervo.sessoes.value.first().etapa)
+        assertTrue(r.acervo.sessoes.value.first().aviso.orEmpty().startsWith("Falta escolher"))
     }
 
     @Test fun `busca, filtra marcados e corrige quem falou`() {

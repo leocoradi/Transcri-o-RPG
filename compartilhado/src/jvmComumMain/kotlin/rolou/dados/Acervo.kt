@@ -62,8 +62,8 @@ class Acervo(raiz: File) {
      * porque se foi ela que derrubou o app (falta de memória), ele cairia de novo a cada abertura.
      */
     private fun recupera(s: Sessao): Sessao = when {
-        s.etapa == Etapa.Gravando -> s.copy(etapa = Etapa.Parada, segundos = som(s.id).segundos, aviso = "A gravação parou antes do fim, porque o app foi fechado. O que foi gravado até ali está salvo.").also(::escreve)
-        s.processando -> s.copy(etapa = Etapa.Parada, aviso = "O app foi fechado durante a transcrição. O que foi feito está salvo. Se fechar de novo, o modo rápido, em Ajustes, pede menos memória.").also(::escreve)
+        s.etapa == Etapa.Gravando -> s.copy(etapa = Etapa.Parada, segundos = som(s.id).segundos, aviso = "A gravação parou antes do fim, porque o app foi fechado. O que foi gravado até ali está salvo.").also(::tentaEscrever)
+        s.processando -> s.copy(etapa = Etapa.Parada, aviso = "O app foi fechado durante a transcrição. O que foi feito está salvo. Se fechar de novo, o modo rápido, em Ajustes, pede menos memória.").also(::tentaEscrever)
         else -> s
     }
 
@@ -74,8 +74,10 @@ class Acervo(raiz: File) {
             enche(File(p, "som"))
             val segundos = Som(File(p, "som")).segundos
             if (segundos == 0.0) throw IOException("O arquivo não tem áudio")
+            val pronta = s.copy(segundos = segundos)
+            escreve(pronta, p)
             Files.move(p.toPath(), pasta(s.id).toPath(), ATOMIC_MOVE)
-            salva(s.copy(segundos = segundos))
+            mostra(pronta)
         } finally {
             p.deleteRecursively()
         }
@@ -99,7 +101,7 @@ class Acervo(raiz: File) {
     @Synchronized
     fun salva(s: Sessao) {
         escreve(s)
-        _sessoes.value = (_sessoes.value.filter { it.id != s.id } + s).sortedByDescending { it.inicio }
+        mostra(s)
     }
 
     /** Muda a versão atual, e não a que a tela tinha em mãos: a transcrição pode estar andando ao mesmo tempo. */
@@ -108,7 +110,17 @@ class Acervo(raiz: File) {
         _sessoes.value.find { it.id == sessao }?.let { salva(como(it)) }
     }
 
-    private fun escreve(s: Sessao) = File(pasta(s.id), "sessao.json").gravaInteiro(json.encodeToString(s))
+    /** Para o que o próprio app conta (etapa, duração): vale mesmo com o disco cheio, e a ficha se acerta na próxima escrita ou ao abrir. */
+    @Synchronized
+    fun anda(sessao: String, como: (Sessao) -> Sessao) {
+        _sessoes.value.find { it.id == sessao }?.let(como)?.let { mostra(it); tentaEscrever(it) }
+    }
+
+    @Synchronized
+    private fun mostra(s: Sessao) { _sessoes.value = (_sessoes.value.filter { it.id != s.id } + s).sortedByDescending { it.inicio } }
+
+    private fun escreve(s: Sessao, em: File = pasta(s.id)) = File(em, "sessao.json").gravaInteiro(json.encodeToString(s))
+    private fun tentaEscrever(s: Sessao) { try { escreve(s) } catch (_: IOException) { } }
 
     fun transcricao(sessao: String): Transcricao? =
         File(pasta(sessao), "transcricao.json").takeIf { it.exists() }?.let { json.decodeFromString(it.readText()) }
@@ -126,7 +138,7 @@ class Acervo(raiz: File) {
         val indo = File(pastaSessoes, sessao + APAGANDO)
         if (p.exists()) Files.move(p.toPath(), indo.toPath(), ATOMIC_MOVE)
         _sessoes.value = _sessoes.value.filter { it.id != sessao }
-        check(indo.deleteRecursively()) { "Parte dos arquivos não pôde ser apagada; o app tenta de novo quando abrir" }
+        if (!indo.deleteRecursively()) throw IOException("Parte dos arquivos não pôde ser apagada; o app tenta de novo quando abrir")
     }
 
     private companion object {
